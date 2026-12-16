@@ -41,7 +41,7 @@ Statt ~1000 Dateien, Rust, Node/Vite-Build und einem separaten Router-Dienst: **
 
 ### Windows (empfohlen)
 
-1. Projekt herunterladen und entpacken.
+1. Oben auf **Code → Download ZIP** klicken und entpacken (oder `git clone https://github.com/schmavis777-hue/Project-Vision.git`).
 2. **`Install-Vision.cmd` doppelklicken.** Der Installer
    * installiert Python, falls nötig,
    * richtet alles in einem eigenen `.venv` ein,

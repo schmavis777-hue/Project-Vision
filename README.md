@@ -1,0 +1,281 @@
+<div align="center">
+
+# 👁️ Project Vision
+
+### Dein persönlicher KI-Assistent – klüger, schneller, in 2 Minuten installiert.
+
+Sprich mit ihm, schreib ihm, zeig ihm deinen Bildschirm. Vision sucht im Web, merkt sich, was dir wichtig ist,
+erinnert dich an Dinge, steuert deinen PC – und fragt immer, bevor es etwas mit Folgen tut.
+
+**Kostenlos · lokal-first · Windows, macOS, Linux · Handy**
+
+<img src="docs/screenshots/antwort.png" alt="Vision HUD mit Reaktor-Kern, Antwort mit Tabelle und Diagnose-Anzeigen" width="900">
+
+</div>
+
+---
+
+## Was ist neu gegenüber OpenUltron?
+
+Vision ist eine komplette Neuentwicklung, inspiriert von [OpenUltron](https://github.com/codeWithNitish01/OpenUltron).
+Statt ~1000 Dateien, Rust, Node/Vite-Build und einem separaten Router-Dienst: **ein einziges Python-Paket**.
+
+| | OpenUltron | **Vision** |
+|---|---|---|
+| Installation | uv + Node 22 + Rust + npm-Build + OmniRoute einrichten + Combo anlegen | **Doppelklick auf `Install-Vision.cmd`** (oder `pip install -e .`) |
+| Zusatzdienste | OmniRoute (Port 20128), Vite-Devserver (5173) | **keine** – Router und HUD sind eingebaut |
+| KI-Anbieter | NVIDIA + OpenRouter über OmniRoute | **Groq, Gemini, OpenRouter, NVIDIA, Mistral, Anthropic, OpenAI, eigener Endpunkt, Ollama** – automatisch erkannt |
+| Ausfallsicherheit | Fallback in OmniRoute | **Circuit-Breaker** pro Modell: Rate-Limit → sofort nächster Anbieter, mit Rückkehr |
+| Modellwahl | ein Combo-Modell | **Smart-Routing:** schnelles Modell für Alltag, starkes für schwierige Aufgaben, Vision-Modell für Bilder – plus automatische Eskalation |
+| Agent | ein Werkzeugaufruf, dann Antwort | **Mehrstufige Agenten-Schleife**, parallele Werkzeuge, Selbstreparatur kaputter Aufrufe |
+| Gedächtnis | Framework-Backends, manuell | **Lernt automatisch** Fakten über dich, aktualisiert/löscht veraltete, holt relevante Erinnerungen in jede Antwort |
+| Lange Gespräche | werden abgeschnitten | **werden automatisch zusammengefasst** |
+| Bestätigung | nur für E-Mails (fest verdrahtet) | **für jede riskante Aktion** (Mail, Datei schreiben, Herunterfahren, Code, MCP …) |
+| Erweitern | Framework-Registry | **`@tool`-Decorator**, Plugins-Ordner, **MCP-Server** per JSON |
+| Bilder | Bildschirm über lokales Modell | Bildschirm **und** Bilder per Drag & Drop / Einfügen / Bildschirm teilen |
+| Desktop | Orb nur Windows | **Widget + Tray auf Windows, macOS, Linux**, Autostart für alle drei |
+
+---
+
+## ⚡ Schnellstart
+
+### Windows (empfohlen)
+
+1. Projekt herunterladen und entpacken.
+2. **`Install-Vision.cmd` doppelklicken.** Der Installer
+   * installiert Python, falls nötig,
+   * richtet alles in einem eigenen `.venv` ein,
+   * fragt nach deinem Namen, deiner Stadt und einem kostenlosen API-Key,
+   * fragt, ob Vision **mit Windows starten** soll,
+   * legt eine **Desktop-Verknüpfung** an und startet das Widget.
+
+Danach: **Vision-Kugel unten rechts anklicken** → Frage eintippen. Doppelklick öffnet das große HUD.
+
+### macOS / Linux
+
+```bash
+./scripts/install.sh
+.venv/bin/vision desktop        # Widget + Tray
+# oder
+.venv/bin/vision                # HUD im Browser
+```
+
+### Für Entwickler
+
+```bash
+pip install -e ".[all]"   # oder nur: pip install -e .   (Minimalversion, 4 Abhängigkeiten)
+vision setup
+vision
+```
+
+### Welchen API-Key brauche ich?
+
+Einen reicht, alle sind kostenlos:
+
+| Anbieter | Stärke | Key holen |
+|---|---|---|
+| **Groq** | blitzschnell (Antwort in < 0,5 s) | [console.groq.com/keys](https://console.groq.com/keys) |
+| **Google Gemini** | sehr klug, sieht Bilder & Bildschirm | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
+| OpenRouter | viele `:free`-Modelle | [openrouter.ai/keys](https://openrouter.ai/keys) |
+| NVIDIA NIM | Nemotron-Modelle | [build.nvidia.com](https://build.nvidia.com) |
+
+**Tipp:** Groq + Gemini zusammen = schnell *und* klug *und* ausfallsicher.
+**Ganz ohne Internet?** [Ollama](https://ollama.com) installieren, `ollama pull qwen3:4b` – Vision nutzt es automatisch.
+
+### Reihenfolge & Fallback
+
+Vision fragt die Anbieter in dieser Reihenfolge und springt bei Ausfall, Rate-Limit oder fehlendem Internet automatisch weiter:
+
+1. **OmniRoute** – falls `OMNIROUTE_URL` gesetzt ist (deine bestehende OpenUltron-Combo funktioniert unverändert)
+2. **Cloud-Anbieter** mit API-Key: Groq → Gemini → Anthropic → OpenAI → Mistral → NVIDIA → OpenRouter → eigener Endpunkt
+3. **Ollama lokal** – der letzte Rettungsanker, funktioniert komplett offline
+
+`VISION_PREFER_LOCAL=1` dreht das um (erst lokal, Cloud nur als Reserve). **Jeder OpenAI-kompatible Dienst** (LM Studio, vLLM, LocalAI, Together, DeepSeek, Firmen-Gateway …) geht über `CUSTOM_BASE_URL` + `CUSTOM_API_KEY` + `CUSTOM_MODEL`.
+
+`vision doctor` prüft danach jeden Anbieter und zeigt die Antwortzeit.
+
+---
+
+## 🖥️ Desktop-Widget & Autostart
+
+```bash
+vision desktop              # schwebende Kugel + Tray-Icon
+vision desktop --voice      # zusätzlich freihändig: „Vision, …“
+vision autostart on         # mit Windows / macOS / Linux starten
+vision autostart off
+```
+
+### Sprechen oder tippen – aus jedem Fenster
+
+Vision reagiert auch, wenn du gerade in einem anderen Programm bist (Browser, Word, Spiel …):
+
+| Weg | So geht's |
+|---|---|
+| 🗣️ **„Vision, …“ sagen** | Im Desktop-Modus hört Vision automatisch im Hintergrund mit (lokal, nichts geht ins Internet). Nach der Antwort kannst du 8 Sekunden lang ohne „Vision“ weiterfragen. Abschalten: `VISION_WAKE=0` |
+| ⌨️ **Strg+Alt+V** | systemweit: sofort sprechen, Piepton = Vision hört zu |
+| ⌨️ **Strg+Alt+Leertaste** | systemweit: Schnellfrage-Fenster öffnen und lostippen |
+| 🎤 im Schnellfrage-Fenster / Strg+M im HUD | Mikrofon-Knopf |
+
+Gesprochene Fragen werden **laut beantwortet**, getippte als Text. Ist das Fenster zu, erscheint die Antwort als Blase neben der Kugel.
+
+| Aktion | Was passiert |
+|---|---|
+| **Klick** auf die Kugel | Schnellfrage-Fenster – tippen oder 🎤 drücken, Antwort erscheint live daneben |
+| **Doppelklick** | großes HUD im Browser |
+| **Ziehen** | Kugel verschieben (Position wird gemerkt) |
+| **Rechtsklick** | Menü: HUD, neues Gespräch, *Mit dem PC starten*, Beenden |
+| Tray-Icon | dasselbe Menü + Widget ein-/ausblenden |
+
+Die Kugel zeigt live, was Vision gerade tut: **cyan** = bereit, **grün** = hört zu, **violett** = denkt, **lila mit Text** = benutzt ein Werkzeug, **pulsierend** = spricht.
+Erinnerungen und das Morgen-Briefing erscheinen als Hinweis neben der Kugel.
+
+Autostart nutzt unter Windows den Registry-Eintrag `HKCU\…\Run` (keine Adminrechte, kein Konsolenfenster), unter macOS einen LaunchAgent und unter Linux `~/.config/autostart`.
+
+---
+
+## 📱 Handy-Version
+
+Vision läuft auf deinem PC – dein Handy wird zur Fernbedienung mit Mikrofon, Sprachausgabe und allen Funktionen. Gespräche, Gedächtnis und Erinnerungen sind auf beiden Geräten dieselben.
+
+1. Am PC: Rechtsklick auf die Kugel → **📱 Handy verbinden** (oder `vision phone on`)
+2. Den QR-Code mit der Handy-Kamera scannen (gleiches WLAN)
+3. Die Warnung „Verbindung nicht privat“ einmal bestätigen – das Zertifikat hat dein PC selbst erstellt, damit das Mikrofon im Handy-Browser funktioniert
+4. Als App speichern: iPhone → Teilen → „Zum Home-Bildschirm“ · Android → ⋮ → „App installieren“
+
+Technik: zweiter Server auf Port 8766 mit HTTPS, Zugriff nur mit geheimem Token aus dem QR-Code, die Kopplungsseite ist nur am PC selbst erreichbar. „Neuen QR-Code erstellen“ sperrt alle bisherigen Handys. Unterwegs ohne WLAN: Telegram-Bot oder [Tailscale](https://tailscale.com).
+
+## 🎛️ Holografisches HUD
+
+Das HUD sieht aus wie ein Sci-Fi-Interface aus dem Kino: ein **rotierender Reaktor-Kern** in der Mitte, der auf jeden Zustand reagiert (cyan = bereit, grün = hört zu, bernstein = analysiert/arbeitet, pulsierend = spricht, rot = Störung), dazu Hex-Raster, Scanlinien, Eckwinkel-Rahmen und eine **Boot-Sequenz** beim Start.
+
+* **Kopfleiste:** große Uhr mit Datum, Wetter deiner Stadt, CPU, aktiver KI-Kern, Verbindungsstatus
+* **Links – Archiv:** alle Gespräche
+* **Rechts – Diagnose:** Rundinstrumente für CPU, RAM und Akku, Systemwerte (Modell, Anbieter, Werkzeuge, Gedächtnis, Termine, Laufzeit) und ein **Live-Aktivitätsprotokoll**, das zeigt, welches Modul Vision gerade benutzt
+* Leise UI-Signale beim Senden, Antworten und bei Erinnerungen
+* Passt sich an Handy-Bildschirme an
+
+Die Desktop-Kugel nutzt denselben Reaktor-Look.
+
+<img src="docs/screenshots/widget.png" alt="Desktop-Widget in allen Zuständen" width="800">
+<img src="docs/screenshots/handy.png" alt="Vision auf dem Handy" width="420">
+
+## ✨ Funktionen
+
+**🧠 Klüger**
+* Mehrstufiges Denken mit Werkzeugen – z. B. *„Vergleiche die Preise vom iPhone in der Schweiz und Deutschland“* → sucht, liest Seiten, rechnet um, antwortet mit Quellen.
+* Smart-Routing: einfache Fragen → schnelles Modell, komplexe → starkes Modell, Bilder → Vision-Modell. Kommt das kleine Modell nicht weiter, eskaliert Vision selbst.
+* Rechnet nie im Kopf (exakter, sicherer Rechner), erfindet keine Adressen oder Quellen.
+* Reasoning-Modelle (`<think>`) werden sauber ausgeblendet.
+
+**💾 Gedächtnis**
+* Lernt im Hintergrund dauerhafte Fakten (*„Ich bin Vegetarier“*, *„Meine Schwester heißt Lea“*) und aktualisiert sie, wenn sich etwas ändert.
+* Holt vor jeder Antwort die passenden Erinnerungen (SQLite-Volltextsuche, keine GPU nötig).
+* Im HUD unter 🧠 einsehen, hinzufügen, löschen.
+
+**🗣️ Sprache**
+* HUD: Mikrofon-Knopf, Vorlesen (satzweise, startet schon während die Antwort entsteht), **freihändiger Modus** („Vision, …“).
+* Desktop: komplett lokale Erkennung mit faster-whisper, natürliche Neural-Stimmen (Deutsch & Englisch automatisch).
+* Telegram: Sprachnachricht rein, Sprachnachricht raus.
+
+**🧰 Werkzeuge** (eingebaut)
+
+| Bereich | Werkzeuge |
+|---|---|
+| Wissen | Websuche, Webseiten lesen, Wetter (ohne Key), Rechner, Uhrzeit |
+| Organisation | Erinnerungen & Timer (auch wiederkehrend), Kalender lesen (iCal-Link von Google/Outlook/Apple) und **Termine eintragen**, E-Mail lesen und **senden mit Anhang*** (Gmail, Outlook, GMX, web.de, Bluewin, iCloud, Yahoo, T-Online, eigener Server), Nachricht aufs Handy |
+| Office | **Word-Dokumente erstellen** – Briefe, Bewerbungen, Berichte, Protokolle mit Überschriften, Listen, Tabellen; landen in `Dokumente/Vision` und öffnen sich in Word |
+| PC | Apps/Websites öffnen, Musik & Lautstärke, Zwischenablage, Bildschirm verstehen, Systeminfo, Sperren, Herunterfahren* |
+| Dateien | suchen, lesen (auch PDF & Word), schreiben* – nur in freigegebenen Ordnern |
+| Code | Python/Shell ausführen* (standardmäßig aus) |
+
+\* fragt immer erst nach deinem **Ja**.
+
+**⚡ Sofort-Befehle** ohne KI (~5 ms): *„Wie spät ist es?“, „Timer 5 Minuten“, „lauter“, „nächster Song“, „öffne Spotify“*.
+
+**🖼️ Sehen** – Bilder ins Chatfenster ziehen, mit Strg+V einfügen oder per 🖥️-Knopf den Bildschirm teilen.
+
+**🔔 Proaktiv** – Erinnerungen kommen als Toast, Sprachausgabe, Desktop-Benachrichtigung und Telegram. Mit `VISION_BRIEFING_TIME=07:30` gibt's jeden Morgen Wetter, Termine und offene Erinnerungen.
+
+---
+
+## 🔒 Sicherheit & Privatsphäre
+
+* Server lauscht nur auf `127.0.0.1`; Host- und Origin-Prüfung gegen CSRF/DNS-Rebinding. Im Netzwerk nur mit `VISION_TOKEN`.
+* API-Keys, Kartennummern (mit Luhn-Prüfung), IBANs, Einmal-Codes und Passwörter werden aus Werkzeug-Ergebnissen **geschwärzt**, bevor ein Cloud-Modell sie sieht.
+* Jede riskante Aktion wartet auf dein **Ja** (läuft nach 5 Minuten ab) und landet im Protokoll (HUD → Protokoll).
+* Dateizugriff nur in freigegebenen Ordnern (Standard: Dokumente, Desktop, Downloads).
+* Alle Daten liegen in `~/.vision/` (eine SQLite-Datei + `.env`).
+* Wer Screenshots nie in die Cloud schicken will: `VISION_SCREEN_CLOUD=0` + lokales Vision-Modell in Ollama.
+
+---
+
+## 🔌 Erweitern
+
+**Eigenes Werkzeug in 6 Zeilen** – Datei nach `~/.vision/plugins/` legen:
+
+```python
+from vision.tools import tool
+
+@tool
+def wuerfeln(seiten: int = 6) -> str:
+    """Würfelt eine Zahl zwischen 1 und `seiten`."""
+    import random
+    return str(random.randint(1, seiten))
+```
+
+Typen und Docstring werden automatisch zum Schema fürs Modell. Mit `@tool(risky=True)` fragt Vision vorher nach. Siehe `examples/plugin_beispiel.py`.
+
+**MCP-Server** (GitHub, Notion, Home Assistant, Dateisystem …) – `examples/mcp.json` nach `~/.vision/mcp.json` kopieren und anpassen. Werkzeuge erscheinen automatisch; ohne `"trusted": true` wird vor jedem Aufruf gefragt.
+
+---
+
+## ⌨️ Befehle
+
+```text
+vision                 Server + HUD im Browser
+vision desktop         Widget + Tray (Windows-Empfehlung)
+vision --voice         zusätzlich freihändiger Sprachmodus
+vision chat            im Terminal chatten
+vision ask "…"         eine Frage, eine Antwort (gut für Skripte)
+vision setup           Einrichtungsassistent
+vision doctor          alles prüfen
+vision autostart on    mit dem PC starten
+vision phone on        Handy verbinden (zeigt den QR-Code im Terminal)
+```
+
+Alle Einstellungen: siehe [`.env.example`](.env.example).
+
+---
+
+## 🏗️ Aufbau
+
+```
+vision/
+├── agent.py      Gehirn: Kontext, Agenten-Schleife, Bestätigungen, Lernen, Zusammenfassen
+├── llm.py        Multi-Provider-Router: Failover, Circuit-Breaker, Smart-Routing, Streaming
+├── memory.py     SQLite: Gedächtnis (FTS5), Gespräche, Erinnerungen
+├── tools/        Werkzeuge (builtin, web, pc, comms) + @tool-Registry
+├── instant.py    Sofort-Befehle ohne KI
+├── server.py     FastAPI: Chat (SSE), Events, Gedächtnis, Sprache
+├── web/          HUD – eine HTML-Datei, kein Build-Schritt
+├── desktop.py    Widget + Tray
+├── autostart.py  Autostart für Windows/macOS/Linux
+├── phone.py      Handy-Zugang: HTTPS-Zertifikat, Token, QR-Code
+├── voice.py      freihändiger Sprachmodus (lokal)
+├── speech.py     Edge-Neural-TTS, faster-whisper
+├── telegram.py   Telegram-Bot ohne Zusatzpaket
+├── mcp.py        MCP-Client
+└── scheduler.py  Erinnerungen & Morgen-Briefing
+```
+
+Tests: `pip install -e ".[dev]" && pytest` (Agent, Failover, Bestätigungen, Gedächtnis, Server-Sicherheit).
+
+Docker (Server-Betrieb, z. B. auf einem NAS): `docker build -t vision . && docker run -p 8765:8765 -e VISION_TOKEN=geheim -e GROQ_API_KEY=… -v vision:/data vision`
+
+---
+
+## Danke
+
+Inspiriert von **[OpenUltron](https://github.com/codeWithNitish01/OpenUltron)** (Nitish) und dem darunterliegenden **[OpenJarvis](https://github.com/open-jarvis/OpenJarvis)** (Stanford Hazy Research & Scaling Intelligence Lab). Vision ist eine eigenständige Neuimplementierung und nicht mit diesen Projekten verbunden.
+
+Lizenz: [Apache 2.0](LICENSE)

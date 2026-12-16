@@ -10,19 +10,19 @@ foreach ($v in @("3.13", "3.12", "3.11", "3.10")) {
     try { & py "-$v" -c "import sys" 2>$null; if ($LASTEXITCODE -eq 0) { $py = @("py", "-$v"); break } } catch {}
 }
 if (-not $py) {
-    Write-Host "  Python fehlt – wird über winget installiert …" -ForegroundColor Yellow
+    Write-Host "  Python fehlt / Python missing – installing via winget …" -ForegroundColor Yellow
     winget install -e --id Python.Python.3.12 --accept-source-agreements --accept-package-agreements
     $py = @("py", "-3.12")
 }
-Write-Host "  ✓ Python gefunden"
+Write-Host "  ✓ Python gefunden / found"
 
 # 2) Virtuelle Umgebung + Pakete
 if (-not (Test-Path ".venv")) { & $py[0] $py[1] -m venv .venv }
 $pip = ".venv\Scripts\python.exe"
 & $pip -m pip install --upgrade pip -q
-Write-Host "  Installiere Vision (das dauert 1–3 Minuten) …"
+Write-Host "  Installiere Vision / Installing Vision (1–3 min) …"
 & $pip -m pip install -e ".[all]" -q
-Write-Host "  ✓ Pakete installiert" -ForegroundColor Green
+Write-Host "  ✓ Pakete installiert / packages installed" -ForegroundColor Green
 
 # 3) Einrichtung (API-Keys, Name, Autostart)
 & $pip -m vision setup
@@ -34,9 +34,9 @@ $lnk = $ws.CreateShortcut("$desktop\Vision.lnk")
 $lnk.TargetPath = "$root\.venv\Scripts\pythonw.exe"
 $lnk.Arguments = "-m vision desktop"
 $lnk.WorkingDirectory = $root
-$lnk.Description = "Vision – persönlicher KI-Assistent"
+$lnk.Description = "Vision – AI assistant"
 $lnk.Save()
-Write-Host "  ✓ Verknüpfung 'Vision' auf dem Desktop" -ForegroundColor Green
+Write-Host "  ✓ Desktop-Verknüpfung / desktop shortcut 'Vision'" -ForegroundColor Green
 
-Write-Host "`n  Fertig! Vision startet jetzt …`n" -ForegroundColor Cyan
+Write-Host "`n  Fertig! / Done! Vision startet / is starting …`n" -ForegroundColor Cyan
 Start-Process "$root\.venv\Scripts\pythonw.exe" -ArgumentList "-m vision desktop" -WorkingDirectory $root

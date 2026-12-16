@@ -207,6 +207,8 @@ Die Desktop-Kugel nutzt denselben Reaktor-Look.
 
 **🖼️ Sehen** – Bilder ins Chatfenster ziehen, mit Strg+V einfügen oder per 🖥️-Knopf den Bildschirm teilen.
 
+**📎 Dateien schicken** – PDF, Word, Excel, PowerPoint, CSV, Text und Code per 📎-Knopf, Drag & Drop oder Telegram (auch vom Handy). Vision liest, fasst zusammen, rechnet nach, übersetzt – und kann die Datei weiterverwenden: „Schick das an Lea“. Uploads liegen in `~/.vision/uploads` und werden nach 30 Tagen gelöscht.
+
 **🔔 Proaktiv** – Erinnerungen kommen als Toast, Sprachausgabe, Desktop-Benachrichtigung und Telegram. Mit `VISION_BRIEFING_TIME=07:30` gibt's jeden Morgen Wetter, Termine und offene Erinnerungen.
 
 ---
@@ -275,6 +277,7 @@ vision/
 ├── autostart.py  Autostart für Windows/macOS/Linux
 ├── phone.py      Handy-Zugang: HTTPS-Zertifikat, Token, QR-Code
 ├── live.py       Live-Modus: Bildschirm beobachten, Hinweise von selbst
+├── files.py      Dateien hochladen und lesen (PDF, Word, Excel, PowerPoint, Text)
 ├── voice.py      freihändiger Sprachmodus (lokal)
 ├── speech.py     Edge-Neural-TTS, faster-whisper
 ├── telegram.py   Telegram-Bot ohne Zusatzpaket

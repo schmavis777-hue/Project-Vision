@@ -25,7 +25,7 @@ voice = ["edge-tts>=6.1", "faster-whisper>=1.0", "av>=11,<19", "numpy>=1.24", "s
 # Tray-Icon, Bildschirm-Analyse, Systeminfos, Zwischenablage, Benachrichtigungen
 desktop = ["pynput>=1.7; sys_platform != 'win32'", "pystray>=0.19", "pillow>=10", "mss>=9", "psutil>=5.9", "pyperclip>=1.8", "plyer>=2.1"]
 # PDF- und Word-Dateien lesen
-docs = ["pypdf>=4", "python-docx>=1.1"]
+docs = ["pypdf>=4", "python-docx>=1.1", "openpyxl>=3.1", "python-pptx>=0.6"]
 all = ["vision-assistant[voice,desktop,docs]"]
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.4"]
 

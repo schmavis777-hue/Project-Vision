@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import re
 import secrets
 from pathlib import Path
 from typing import Any, AsyncIterator
@@ -39,6 +40,8 @@ async def _broadcast(event: dict[str, Any]) -> None:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     tools.load_builtin()
     scheduler.add_notifier(_broadcast)
+    from . import files as fs
+    await asyncio.to_thread(fs.cleanup)
     bg = [asyncio.create_task(scheduler.run_forever())]
     names = await mcp.start_all()
     if names:
@@ -187,6 +190,7 @@ class ChatIn(BaseModel):
     message: str = ""
     conversation_id: str | None = None
     images: list[str] = []
+    files: list[str] = []
     channel: str = "chat"
 
 
@@ -196,7 +200,7 @@ def _sse(event: dict[str, Any]) -> str:
 
 @app.post("/api/chat")
 async def chat(body: ChatIn) -> StreamingResponse:
-    if not body.message.strip() and not body.images:
+    if not body.message.strip() and not body.images and not body.files:
         raise HTTPException(400, "Leere Nachricht")
     if len(body.images) > 4:
         raise HTTPException(400, "Maximal 4 Bilder")
@@ -205,7 +209,7 @@ async def chat(body: ChatIn) -> StreamingResponse:
         await _broadcast({"type": "state", "state": "thinking"})
         try:
             async for ev in agent.run(body.conversation_id, body.message, images=body.images or None,
-                                      channel=body.channel):
+                                      files=body.files or None, channel=body.channel):
                 if ev["type"] == "tool_start":
                     await _broadcast({"type": "state", "state": "tool", "label": ev["label"]})
                 elif ev["type"] == "tool_end":
@@ -219,6 +223,19 @@ async def chat(body: ChatIn) -> StreamingResponse:
 
     return StreamingResponse(gen(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.post("/api/upload")
+async def upload(file: UploadFile) -> dict[str, Any]:
+    """Datei hochladen (PDF, Word, Excel, Text, Code …). Antwort: id für /api/chat → files."""
+    from . import files as fs
+    data = await file.read()
+    try:
+        meta = await asyncio.to_thread(fs.save, file.filename or "datei", data)
+    except ValueError as exc:
+        raise HTTPException(413, str(exc)) from exc
+    meta.pop("path", None)
+    return meta
 
 
 @app.get("/api/events")
@@ -258,6 +275,10 @@ async def conversation(cid: str) -> dict[str, Any]:
             c = m["content"]
             if isinstance(c, list):
                 c = " ".join(p.get("text", "") for p in c if p.get("type") == "text") + " 🖼️"
+            if m["role"] == "user" and "<datei" in c:
+                names = re.findall(r'<datei name="([^"]+)">', c)
+                c = re.sub(r"\n*\[Angehängte Datei:.*?</datei>", "", c, flags=re.S).strip()
+                c += "".join(f"\n\n📎 {n}" for n in names)
             msgs.append({"role": m["role"], "content": c})
     return {**conv, "messages": msgs}
 

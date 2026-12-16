@@ -173,7 +173,8 @@ def _safe_path(path: str) -> Path:
     if not p.is_absolute():
         p = settings.file_roots[0] / p
     p = p.resolve()
-    for root in settings.file_roots:
+    from ..files import uploads_dir
+    for root in [*settings.file_roots, uploads_dir()]:
         try:
             p.relative_to(root.resolve())
             return p

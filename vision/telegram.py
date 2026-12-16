@@ -61,8 +61,25 @@ async def run_bot() -> None:
                     continue
                 if chat != settings.telegram_chat_id:
                     continue  # fremde Chats ignorieren
-                text = msg.get("text", "")
+                text = msg.get("text", "") or msg.get("caption", "")
                 voice_in = False
+                images: list[str] = []
+                file_ids: list[str] = []
+                if msg.get("photo") or msg.get("document"):
+                    # Fotos und Dateien (PDF, Word, Excel …) an Vision weitergeben
+                    tg_file = msg["photo"][-1] if msg.get("photo") else msg["document"]
+                    if tg_file.get("file_size", 0) > 20 * 2**20:
+                        await send(chat, "Die Datei ist zu groß (Telegram-Bots dürfen max. 20 MB laden).")
+                        continue
+                    info = (await c.get(f"{api}/getFile", params={"file_id": tg_file["file_id"]})).json()["result"]
+                    data = (await c.get(f"{file_api}/{info['file_path']}")).content
+                    name = tg_file.get("file_name") or info["file_path"].rsplit("/", 1)[-1]
+                    from . import files as fs
+                    if msg.get("photo") or name.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+                        import base64
+                        images.append(base64.b64encode(data).decode())
+                    else:
+                        file_ids.append(fs.save(name, data)["id"])
                 if msg.get("voice"):
                     voice_in = True
                     fid = msg["voice"]["file_id"]
@@ -76,10 +93,11 @@ async def run_bot() -> None:
                     conv.pop(chat, None)
                     await send(chat, "Neues Gespräch.")
                     continue
-                if not text.strip() or text.startswith("/start"):
+                if (not text.strip() and not images and not file_ids) or text.startswith("/start"):
                     continue
                 await c.post(f"{api}/sendChatAction", json={"chat_id": chat, "action": "typing"})
-                reply, cid = await ask(text, conv.get(chat), channel="voice" if voice_in else "chat")
+                reply, cid = await ask(text, conv.get(chat), channel="voice" if voice_in else "chat",
+                                       images=images or None, files=file_ids or None)
                 conv[chat] = cid
                 if voice_in:
                     audio = await speech.synthesize(reply)

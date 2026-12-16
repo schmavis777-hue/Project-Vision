@@ -169,6 +169,12 @@ body.chatting #hello,body.chatting #chips{display:none}
 #box.drag{box-shadow:0 0 0 1px var(--amber) inset}
 #attachments{display:flex;gap:8px;flex-wrap:wrap}
 #attachments .a{position:relative}#attachments img{height:56px;display:block;border:1px solid var(--cdim)}
+#attachments .a.doc{display:flex;align-items:center;gap:8px;padding:6px 26px 6px 10px;border:1px solid var(--cdim);background:#4fd8ff10;max-width:280px}
+#attachments .a.doc .nm{font:14px var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#attachments .a.doc small{font:11px var(--mono);color:var(--dim);white-space:nowrap}
+#attachments .a.doc.err{border-color:var(--red)}#attachments .a.doc.up .ic{animation:spin 1s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.filechip{display:inline-flex;gap:6px;align-items:center;font:13px var(--mono);color:var(--c2);border:1px solid var(--cdim);padding:3px 9px;margin:0 6px 6px 0;background:#4fd8ff12}
 #attachments .a button{position:absolute;top:-6px;right:-6px;background:var(--deep);border:1px solid var(--c);width:18px;height:18px;font-size:10px;line-height:16px;color:var(--c)}
 .row{display:flex;align-items:flex-end;gap:4px}
 .prompt{font:18px var(--mono);color:var(--c);padding:7px 2px 9px;text-shadow:0 0 8px var(--c)}
@@ -214,7 +220,7 @@ label.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;
 @media (max-width:1180px){#app{grid-template-columns:minmax(0,1fr)}.rail{display:none}#side.show{display:flex;position:fixed;z-index:30;left:0;top:0;bottom:0;width:270px;padding:14px;background:#01070cf5}.readouts .ro.opt{display:none}}
 @media (max-width:640px){#boot pre{font-size:11px;min-width:0;padding:0 14px}
   #app{padding:0 10px 10px}#top{gap:10px}#hello{font-size:19px;padding:0 10px}.hint{display:none}
-  #screen,#attach{display:none}#clock .d{font-size:8px;letter-spacing:.2em}.chip{font-size:13px;padding:6px 10px}
+  #screen{display:none}#clock .d{font-size:8px;letter-spacing:.2em}.chip{font-size:13px;padding:6px 10px}
   #input::placeholder{font-size:12px}.msg{max-width:96%}
   .brand span{display:none}#clock .t{font-size:20px}#wakeToggle{display:none}
   #top{padding-top:max(10px,env(safe-area-inset-top))}
@@ -272,7 +278,7 @@ label.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;
         <div class="row">
           <span class="prompt">&gt;</span>
           <textarea id="input" rows="1" placeholder="FRAGE TIPPEN ODER 🎤 STRG+M …"></textarea>
-          <button class="icon-btn" id="attach" title="Bild anhängen"><svg class="i" viewBox="0 0 24 24"><path d="m21 12-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg></button>
+          <button class="icon-btn" id="attach" title="Datei oder Bild anhängen (PDF, Word, Excel, Text, Code …) – oder einfach ins Fenster ziehen"><svg class="i" viewBox="0 0 24 24"><path d="m21 12-8.5 8.5a5 5 0 0 1-7-7L14 5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 8"/></svg></button>
           <button class="icon-btn" id="screen" title="Bildschirm analysieren"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M8 20h8M12 16v4"/></svg></button>
           <button class="icon-btn" id="mic" title="Sprechen"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
           <button id="send" title="Senden" disabled><svg class="i" viewBox="0 0 24 24" style="stroke-width:2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
@@ -280,7 +286,7 @@ label.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;
       </div>
       <div class="hint">ENTER SENDEN · SHIFT+ENTER NEUE ZEILE · AKTIONEN MIT FOLGEN WERDEN IMMER BESTÄTIGT</div>
     </section>
-    <input type="file" id="file" accept="image/*" multiple hidden>
+    <input type="file" id="file" multiple hidden>
   </main>
 
   <aside id="right" class="rail">
@@ -351,6 +357,7 @@ let conv = store.get("conv", null);
 let busy = false;
 let speakOn = store.get("speak", false);
 let images = [];
+let docs = [];   // hochgeladene Dateien: {id, name, size, state:"up"|"ok"|"err"}
 
 /* ============================================================ Klang (leise UI-Signale) */
 const Sfx = (() => {
@@ -578,10 +585,13 @@ const log = $("#log");
 function scrollDown(){ const s = $("#stage"); s.scrollTop = s.scrollHeight; }
 function setChatting(on){ document.body.classList.toggle("chatting", on); }
 
-function addUser(text, imgs=[]){
+function addUser(text, imgs=[], names=[]){
   setChatting(true);
   const el = document.createElement("div"); el.className = "msg user";
-  el.innerHTML = `<div class="who"><span class="ts">${hhmm()}</span><span>DU //</span></div><div class="bubble holo">${imgs.map(s=>`<img class="att" src="${esc(s)}">`).join("")}${md(text)}</div>`;
+  const m = text.match(/(\n\n📎 [^\n]+)+$/);           // aus dem Verlauf: „📎 name“-Zeilen
+  if (m){ names = names.concat(m[0].trim().split("\n\n").map(x => x.replace("📎 ", ""))); text = text.slice(0, m.index); }
+  const chips = names.map(n => `<span class="filechip">📎 ${esc(n)}</span>`).join("");
+  el.innerHTML = `<div class="who"><span class="ts">${hhmm()}</span><span>DU //</span></div><div class="bubble holo">${imgs.map(s=>`<img class="att" src="${esc(s)}">`).join("")}${chips ? `<div>${chips}</div>` : ""}${text ? md(text) : ""}</div>`;
   log.appendChild(el); scrollDown();
 }
 function addBot(){
@@ -595,12 +605,15 @@ function addBot(){
 /* ============================================================ Senden */
 async function send(text, opts={}){
   text = (text ?? $("#input").value).trim();
-  if (busy || (!text && !images.length)) return;
+  if (busy || (!text && !images.length && !docs.length)) return;
+  if (docs.some(d => d.state === "up")){ toast("Moment", "Datei wird noch hochgeladen …"); return; }
   busy = true; updateSend(); Sfx.send();
-  const imgs = images.slice(); images = []; renderAtt();
+  const imgs = images.slice(); images = [];
+  const sent = docs.filter(d => d.state === "ok"); docs = []; renderAtt();
   $("#input").value = ""; autoSize();
-  addUser(text || "📷", imgs);
-  act(`EINGABE: ${text.slice(0, 40) || "Bild"}`);
+  addUser(text || (sent.length ? "" : "📷"), imgs, sent.map(d => d.name));
+  act(`EINGABE: ${text.slice(0, 40) || (sent[0]?.name ?? "Bild")}`);
+  if (sent.length) act(`DATEI: ${sent.map(d => d.name).join(", ")}`, "o");
   const b = addBot();
   Orb.set("thinking");
   stopSpeaking();
@@ -608,7 +621,7 @@ async function send(text, opts={}){
   const talk = speakOn || !!opts.voice;   // gesprochene Frage → gesprochene Antwort
   const t0 = performance.now();
   try {
-    const res = await api("/api/chat", {method:"POST", body: JSON.stringify({message:text, conversation_id:conv, images:imgs, channel: opts.voice ? "voice" : "chat"})});
+    const res = await api("/api/chat", {method:"POST", body: JSON.stringify({message:text, conversation_id:conv, images:imgs, files: sent.map(d => d.id), channel: opts.voice ? "voice" : "chat"})});
     if (!res.ok){ throw new Error((await res.json().catch(()=>({}))).error || `HTTP ${res.status}`); }
     const reader = res.body.getReader(), dec = new TextDecoder(); let buf = "", speakBuf = "";
     while (true){
@@ -665,7 +678,7 @@ async function send(text, opts={}){
 /* ============================================================ Eingabe */
 const input = $("#input");
 function autoSize(){ input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 200) + "px"; updateSend(); }
-function updateSend(){ $("#send").disabled = busy || (!input.value.trim() && !images.length); }
+function updateSend(){ $("#send").disabled = busy || (!input.value.trim() && !images.length && !docs.length); }
 input.addEventListener("input", autoSize);
 input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); send(); } });
 $("#send").onclick = () => send();
@@ -683,17 +696,32 @@ function addImageFile(f){
   img.src = url;
 }
 function renderAtt(){
-  $("#attachments").innerHTML = images.map((s,i)=>`<div class="a"><img src="${s}"><button data-i="${i}">✕</button></div>`).join("");
-  $("#attachments").querySelectorAll("button").forEach(b => b.onclick = () => { images.splice(+b.dataset.i,1); renderAtt(); });
+  const kb = n => n > 1048576 ? (n/1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n/1024)) + " KB";
+  $("#attachments").innerHTML =
+    images.map((s,i)=>`<div class="a"><img src="${s}"><button data-i="${i}" data-k="img">✕</button></div>`).join("") +
+    docs.map((d,i)=>`<div class="a doc ${d.state}"><span class="ic">${d.state === "up" ? "⟳" : d.state === "err" ? "⚠" : "📎"}</span><span class="nm">${esc(d.name)}</span><small>${d.state === "up" ? "lädt …" : d.state === "err" ? esc(d.err || "Fehler") : kb(d.size)}</small><button data-i="${i}" data-k="doc">✕</button></div>`).join("");
+  $("#attachments").querySelectorAll("button").forEach(b => b.onclick = () => { (b.dataset.k === "img" ? images : docs).splice(+b.dataset.i,1); renderAtt(); });
   updateSend();
 }
+async function addDocFile(f){
+  const d = {name: f.name, size: f.size, state: "up"}; docs.push(d); renderAtt();
+  if (f.size > 25*1048576){ d.state = "err"; d.err = "größer als 25 MB"; renderAtt(); return; }
+  try {
+    const fd = new FormData(); fd.append("file", f, f.name);
+    const r = await api("/api/upload", {method:"POST", body: fd});
+    if (!r.ok) throw new Error((await r.json().catch(()=>({}))).detail || `HTTP ${r.status}`);
+    Object.assign(d, await r.json(), {state: "ok"});
+  } catch (e){ d.state = "err"; d.err = e.message; }
+  renderAtt();
+}
+function addAnyFile(f){ if (f.type.startsWith("image/") && !/svg/.test(f.type)) addImageFile(f); else addDocFile(f); }
 $("#attach").onclick = () => $("#file").click();
-$("#file").onchange = e => { [...e.target.files].forEach(addImageFile); e.target.value = ""; };
-input.addEventListener("paste", e => { [...(e.clipboardData?.files||[])].forEach(addImageFile); });
+$("#file").onchange = e => { [...e.target.files].forEach(addAnyFile); e.target.value = ""; };
+input.addEventListener("paste", e => { [...(e.clipboardData?.files||[])].forEach(addAnyFile); });
 const box = $("#box");
 box.addEventListener("dragover", e => { e.preventDefault(); box.classList.add("drag"); });
 box.addEventListener("dragleave", () => box.classList.remove("drag"));
-box.addEventListener("drop", e => { e.preventDefault(); box.classList.remove("drag"); [...e.dataTransfer.files].forEach(addImageFile); });
+box.addEventListener("drop", e => { e.preventDefault(); box.classList.remove("drag"); [...e.dataTransfer.files].forEach(addAnyFile); });
 
 /* Bildschirm teilen → ein Standbild als Bild anhängen */
 $("#screen").onclick = async () => {

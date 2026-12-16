@@ -81,6 +81,8 @@ def system_prompt(user_text: str, channel: str, summary: str) -> str:
         "- Aktionen mit Folgen (Mail senden, Dateien schreiben, PC herunterfahren …) rufst du einfach auf – "
         "das System fragt den Nutzer automatisch um Erlaubnis.",
         "- Nenne bei Web-Recherchen die wichtigsten Quellen kurz.",
+        "- Angehängte Dateien stehen in <datei>-Blöcken in der Nachricht. Beziehe dich konkret darauf. "
+        "Ihr Pfad kann für send_email (attachment) oder read_file benutzt werden.",
         "- Briefe, Bewerbungen, Berichte usw. als Datei → create_word_document mit vollständigem, fertigem Text. "
         "Zum Verschicken danach send_email mit attachment.",
     ]
@@ -185,7 +187,7 @@ def _label(name: str) -> str:
 # ---------------------------------------------------------------------------- Hauptschleife
 class Agent:
     async def run(self, conv_id: str | None, text: str, *, images: list[str] | None = None,
-                  channel: str = "chat") -> AsyncIterator[dict[str, Any]]:
+                  files: list[str] | None = None, channel: str = "chat") -> AsyncIterator[dict[str, Any]]:
         s = store()
         cid = s.ensure_conversation(conv_id)
         yield {"type": "conv", "id": cid}
@@ -209,7 +211,7 @@ class Agent:
                 return
 
         # 2) Sofort-Befehle (inkl. Live-Modus an/aus)
-        live_reply = await _live_command(text) if not images else None
+        live_reply = await _live_command(text) if not (images or files) else None
         if live_reply:
             s.add_message(cid, {"role": "user", "content": text})
             s.add_message(cid, {"role": "assistant", "content": live_reply})
@@ -217,7 +219,7 @@ class Agent:
             yield {"type": "token", "text": live_reply}
             yield {"type": "done", "text": live_reply}
             return
-        if not images:
+        if not images and not files:
             quick = await asyncio.to_thread(try_instant, text)
             if quick:
                 s.add_message(cid, {"role": "user", "content": text})
@@ -227,7 +229,13 @@ class Agent:
                 yield {"type": "done", "text": quick}
                 return
 
-        # 3) Nachricht speichern
+        # 3) Nachricht speichern (angehängte Dateien als Text dazu)
+        if files:
+            from .files import as_prompt
+            block, meta = await asyncio.to_thread(as_prompt, files)
+            if meta:
+                yield {"type": "files", "files": [{"name": m["name"]} for m in meta]}
+                text = (text or "Was steht in der Datei? Fasse das Wichtigste zusammen.") + "\n\n" + block
         if images:
             content: Any = [{"type": "text", "text": text or "Was siehst du?"}] + [
                 {"type": "image_url", "image_url": {"url": img if img.startswith("data:") else
@@ -236,6 +244,8 @@ class Agent:
             content = text
         s.add_message(cid, {"role": "user", "content": content})
         tier = llm.choose_tier(text, has_images=bool(images))
+        if files and tier == "fast":
+            tier = "smart"  # lange Dokumente → stärkeres Modell
 
         async for ev in self._loop(cid, text, tier, channel):
             yield ev
@@ -460,10 +470,11 @@ _NONE = _NoTool()
 agent = Agent()
 
 
-async def ask(text: str, conv_id: str | None = None, channel: str = "chat") -> tuple[str, str]:
+async def ask(text: str, conv_id: str | None = None, channel: str = "chat", *,
+              images: list[str] | None = None, files: list[str] | None = None) -> tuple[str, str]:
     """Einfache Hilfsfunktion: komplette Antwort als Text."""
     out, cid = [], conv_id or ""
-    async for ev in agent.run(conv_id, text, channel=channel):
+    async for ev in agent.run(conv_id, text, images=images, files=files, channel=channel):
         if ev["type"] == "conv":
             cid = ev["id"]
         elif ev["type"] == "token":

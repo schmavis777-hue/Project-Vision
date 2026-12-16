@@ -125,7 +125,7 @@ class VoiceLoop:
                 text = text[m.end():].strip()
                 if not text:
                     self.follow_until = time.monotonic() + FOLLOW_UP_S
-                    await self.say("Ja?")
+                    await self.say("Yes?" if __import__("vision.i18n", fromlist=["lang"]).lang() == "en" else "Ja?")
                     await self._state("listening")
                     continue
             elif time.monotonic() > self.follow_until:

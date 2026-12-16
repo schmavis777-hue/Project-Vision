@@ -24,6 +24,7 @@ from . import llm, tools
 from .config import settings
 from .instant import try_instant
 from .memory import store
+from .i18n import t
 from .safety import is_no, is_yes, log_action, redact
 
 log = logging.getLogger("vision.agent")
@@ -43,8 +44,8 @@ def _spawn(coro: Any) -> None:
 
 # ---------------------------------------------------------------------------- Prompt
 def system_prompt(user_text: str, channel: str, summary: str) -> str:
+    from .i18n import DAYS, lang, t
     now = datetime.now().astimezone()
-    days = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
     s = store()
     relevant = s.search(user_text, limit=6) if user_text else []
     core = s.core_facts(limit=8)
@@ -55,51 +56,24 @@ def system_prompt(user_text: str, channel: str, summary: str) -> str:
             seen.add(m["id"])
             facts.append(f"- {m['text']}")
 
-    lines = [
-        f"Du bist {settings.name}, ein persönlicher KI-Assistent auf dem PC des Nutzers. "
-        "Du bist klug, warmherzig, direkt und hast trockenen Humor. Du handelst selbstständig "
-        "mit deinen Werkzeugen, statt nur zu erklären, wie man etwas macht.",
-        f"Jetzt: {days[now.weekday()]}, {now:%d.%m.%Y %H:%M} ({now.tzname()}).",
-    ]
+    lines = [t("persona", name=settings.name),
+             t("now", when=f"{DAYS[lang()][now.weekday()]}, {now:%d.%m.%Y %H:%M} ({now.tzname()})")]
     if settings.user_name:
-        lines.append(f"Der Nutzer heißt {settings.user_name}.")
+        lines.append(t("user_name", v=settings.user_name))
     if settings.home_city:
-        lines.append(f"Wohnort des Nutzers: {settings.home_city}.")
-    lang = settings.language
-    lines.append("Antworte immer in der Sprache, in der der Nutzer schreibt." if lang == "auto"
-                 else f"Antworte immer auf {lang}.")
-    lines += [
-        "",
-        "Arbeitsweise:",
-        "- Nutze Werkzeuge, wann immer sie die Antwort besser oder aktueller machen: web_search für alles "
-        "Aktuelle (News, Preise, Personen, Öffnungszeiten), read_webpage um Quellen genau zu lesen, "
-        "calculate statt Kopfrechnen, get_weather fürs Wetter.",
-        "- Unabhängige Werkzeugaufrufe gleichzeitig in einem Schritt machen.",
-        "- Bei komplexen Aufgaben: kurz planen, Schritt für Schritt abarbeiten, Ergebnis prüfen.",
-        "- Erfinde keine Fakten, Zahlen, Adressen oder Quellen. Wenn du etwas nicht weißt: nachsehen oder ehrlich sagen.",
-        "- Erfährst du etwas Dauerhaftes über den Nutzer (Vorlieben, Personen, Termine, Projekte), speichere es mit remember.",
-        "- Aktionen mit Folgen (Mail senden, Dateien schreiben, PC herunterfahren …) rufst du einfach auf – "
-        "das System fragt den Nutzer automatisch um Erlaubnis.",
-        "- Nenne bei Web-Recherchen die wichtigsten Quellen kurz.",
-        "- Angehängte Dateien stehen in <datei>-Blöcken in der Nachricht. Beziehe dich konkret darauf. "
-        "Ihr Pfad kann für send_email (attachment) oder read_file benutzt werden.",
-        "- Briefe, Bewerbungen, Berichte usw. als Datei → create_word_document mit vollständigem, fertigem Text. "
-        "Zum Verschicken danach send_email mit attachment.",
-    ]
-    if channel == "voice":
-        lines.append("- Deine Antwort wird VORGELESEN: kurz (1–3 Sätze), natürlich gesprochen, kein Markdown, "
-                     "keine Listen, keine URLs, Zahlen ausschreiben wo sinnvoll.")
-    else:
-        lines.append("- Formatiere mit Markdown, wenn es hilft (Listen, Tabellen, Code). Kurze Fragen kurz beantworten.")
+        lines.append(t("home_city", v=settings.home_city))
+    pref = (settings.language or "auto").lower()
+    lines.append(t("lang_fixed_en") if pref.startswith("en") else t("lang_fixed_de") if pref.startswith("de")
+                 else t("lang_auto"))
+    lines += ["", t("rules"), t("voice_rule") if channel == "voice" else t("chat_rule")]
     if facts:
-        lines += ["", "Was du über den Nutzer weißt (aus deinem Gedächtnis):", *facts]
+        lines += ["", t("facts_head"), *facts]
     if summary:
-        lines += ["", "Zusammenfassung des bisherigen Gesprächs:", summary]
+        lines += ["", t("summary_head"), summary]
     from .live import watcher
     live_line = watcher.context_line()
     if live_line:
-        lines += ["", live_line, "Beziehe dich darauf, wenn der Nutzer „das hier“, „dieser Fehler“ o. Ä. sagt. "
-                  "Für Details nutze look_at_screen."]
+        lines += ["", live_line, t("live_ctx2")]
     return "\n".join(lines)
 
 
@@ -166,7 +140,24 @@ async def _exec(call: dict[str, Any]) -> tuple[str, bool]:
     return result, ok
 
 
+_LABELS_EN = {
+    "web_search": "Searching the web", "read_webpage": "Reading web page", "get_weather": "Getting weather",
+    "calculate": "Calculating", "remember": "Remembering", "recall": "Searching memory", "set_reminder": "Setting reminder",
+    "look_at_screen": "Looking at screen", "check_email": "Reading e-mail", "calendar_events": "Checking calendar",
+    "read_file": "Reading file", "search_files": "Searching files", "open_app": "Opening", "run_python": "Running code",
+    "get_time": "Checking time", "list_reminders": "Reading reminders", "cancel_reminder": "Deleting reminder",
+    "forget": "Forgetting", "list_files": "Listing files", "write_file": "Writing file", "media_control": "Media control",
+    "read_clipboard": "Reading clipboard", "write_clipboard": "Copying", "system_info": "System diagnostics",
+    "lock_screen": "Locking screen", "power": "Power management", "send_email": "Sending e-mail",
+    "send_to_phone": "Sending to phone", "run_shell": "Running command", "create_word_document": "Creating Word document",
+    "add_calendar_event": "Adding event", "start_live_mode": "Starting live mode", "stop_live_mode": "Stopping live mode",
+}
+
+
 def _label(name: str) -> str:
+    from .i18n import lang
+    if lang() == "en":
+        return _LABELS_EN.get(name, name.replace("__", " › ").replace("_", " "))
     return {
         "web_search": "Suche im Web", "read_webpage": "Lese Webseite", "get_weather": "Hole Wetter",
         "calculate": "Rechne", "remember": "Merke mir das", "recall": "Durchsuche Gedächtnis",
@@ -203,7 +194,7 @@ class Agent:
                 return
             await self._cancel_pending(cid, pending)
             if is_no(text) and len(text.split()) <= 3:
-                msg = "Okay, abgebrochen."
+                msg = t("cancelled")
                 s.add_message(cid, {"role": "user", "content": text})
                 s.add_message(cid, {"role": "assistant", "content": msg})
                 yield {"type": "token", "text": msg}
@@ -235,9 +226,9 @@ class Agent:
             block, meta = await asyncio.to_thread(as_prompt, files)
             if meta:
                 yield {"type": "files", "files": [{"name": m["name"]} for m in meta]}
-                text = (text or "Was steht in der Datei? Fasse das Wichtigste zusammen.") + "\n\n" + block
+                text = (text or t("default_file_q")) + "\n\n" + block
         if images:
-            content: Any = [{"type": "text", "text": text or "Was siehst du?"}] + [
+            content: Any = [{"type": "text", "text": text or t("default_img_q")}] + [
                 {"type": "image_url", "image_url": {"url": img if img.startswith("data:") else
                                                     f"data:image/jpeg;base64,{img}"}} for img in images]
         else:
@@ -291,7 +282,7 @@ class Agent:
             if not calls:
                 final_text = msg.get("content") or ""
                 if not final_text.strip():
-                    final_text = "Hmm, darauf habe ich gerade keine Antwort bekommen. Versuch es bitte nochmal."
+                    final_text = t("empty_answer")
                     yield {"type": "token", "text": final_text}
                 s.add_message(cid, {"role": "assistant", "content": final_text})
                 yield {"type": "done", "text": final_text}
@@ -320,22 +311,22 @@ class Agent:
             if risky:
                 summaries = []
                 for c in risky:
-                    t = tools.get(c["function"]["name"])
+                    tl = tools.get(c["function"]["name"])
                     try:
                         args = _parse_args(c["function"].get("arguments", ""))
                     except ValueError:
                         args = {}
-                    summaries.append(t.describe_call(args) if t else c["function"]["name"])
+                    summaries.append(tl.describe_call(args) if tl else c["function"]["name"])
                 s.set_pending(cid, {"calls": risky, "tier": tier, "user_text": user_text, "step": step + 1})
                 def quote(x: str) -> str:
                     lines = x.strip().split("\n")
                     head = f"> **{lines[0].strip()}**"
                     rest = [f"> {ln}" if ln.strip() else ">" for ln in lines[1:]]
                     return "\n".join([head, *rest])
-                question = ("Soll ich das wirklich machen?\n\n" + "\n\n".join(quote(x) for x in summaries)
-                            + "\n\nSag **Ja** oder **Nein**.")
+                question = (t("approve_q") + "\n\n" + "\n\n".join(quote(x) for x in summaries)
+                            + "\n\n" + t("approve_hint"))
                 if channel == "voice":
-                    question = "Soll ich das wirklich machen: " + "; ".join(x.split("\n")[0] for x in summaries) + "?"
+                    question = t("approve_voice", v="; ".join(x.split("\n")[0] for x in summaries))
                 yield {"type": "approval", "summaries": summaries}
                 yield {"type": "token", "text": question}
                 yield {"type": "done", "text": question, "awaiting_approval": True}
@@ -346,7 +337,7 @@ class Agent:
                 tier = "smart"
                 yield {"type": "escalate", "tier": tier}
 
-        final_text = "Ich habe die maximale Anzahl an Schritten erreicht. Soll ich weitermachen?"
+        final_text = t("max_steps")
         s.add_message(cid, {"role": "assistant", "content": final_text})
         yield {"type": "token", "text": final_text}
         yield {"type": "done", "text": final_text}
@@ -367,7 +358,7 @@ class Agent:
     async def _cancel_pending(self, cid: str, pending: dict[str, Any]) -> None:
         for c in pending["calls"]:
             store().add_message(cid, {"role": "tool", "tool_call_id": c["id"], "name": c["function"]["name"],
-                                      "content": "Vom Nutzer nicht bestätigt – nicht ausgeführt."})
+                                      "content": t("not_confirmed")})
 
     # ------------------------------------------------------------------ Lernen im Hintergrund
     async def _learn(self, user_text: str) -> None:
@@ -452,12 +443,11 @@ async def _live_command(text: str) -> str | None:
         try:
             st = await watcher.start()
         except RuntimeError as exc:
-            return f"Live-Modus geht gerade nicht: {exc}"
-        return (f"👁 Live-Modus ist an – ich schaue alle {st['interval']} Sekunden mit und melde mich, wenn mir "
-                "etwas auffällt. Sag mir gern, worauf ich achten soll (z. B. „achte auf Fehler in meinem Code“).")
+            return t("live_fail", v=exc)
+        return t("live_on", s=st["interval"])
     if _LIVE_OFF.match(text or ""):
         await watcher.stop("vom Nutzer")
-        return "Live-Modus ist aus."
+        return t("live_off")
     return None
 
 

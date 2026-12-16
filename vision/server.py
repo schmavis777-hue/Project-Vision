@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from . import __version__, llm, mcp, phone, scheduler, speech, tools
@@ -112,9 +112,16 @@ async def guard(request: Request, call_next: Any) -> Response:
 
 
 # ------------------------------------------------------------------------- Seiten
+def _page(name: str) -> HTMLResponse:
+    """HTML mit der eingestellten Sprache ausliefern (<html lang="de|en">)."""
+    from .i18n import lang
+    html = (WEB / name).read_text(encoding="utf-8").replace('<html lang="de">', f'<html lang="{lang()}">', 1)
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/")
-async def index() -> FileResponse:
-    return FileResponse(WEB / "index.html", headers={"Cache-Control": "no-cache"})
+async def index() -> HTMLResponse:
+    return _page("index.html")
 
 
 @app.get("/manifest.webmanifest")
@@ -153,8 +160,8 @@ async def png_icon(request: Request) -> FileResponse:
 
 
 @app.get("/pair")
-async def pair_page() -> FileResponse:
-    return FileResponse(WEB / "pair.html", headers={"Cache-Control": "no-cache"})
+async def pair_page() -> HTMLResponse:
+    return _page("pair.html")
 
 
 @app.get("/api/phone")
@@ -323,7 +330,8 @@ async def reminder_delete(rid: int) -> dict[str, bool]:
 @app.get("/api/status")
 async def status() -> dict[str, Any]:
     return {
-        "name": settings.name, "version": __version__, **llm.status(),
+        "name": settings.name, "version": __version__, "lang": __import__("vision.i18n", fromlist=["lang"]).lang(),
+        "language": settings.language, **llm.status(),
         "tools": [{"name": t.name, "risky": t.risky} for t in tools.active_tools()],
         "speech": speech.capabilities(),
     }
@@ -372,6 +380,45 @@ async def actions(limit: int = 50) -> list[dict[str, Any]]:
 
 
 # ------------------------------------------------------------------------- Sprache
+class SettingsIn(BaseModel):
+    language: str | None = None          # de | en | auto
+    provider_order: str | None = None    # z. B. "nvidia,groq,gemini"
+    prefer_local: bool | None = None
+    ollama_model: str | None = None
+
+
+@app.get("/api/settings")
+async def get_settings() -> dict[str, Any]:
+    import os
+    from .i18n import lang
+    return {"language": settings.language, "ui": lang(),
+            "provider_order": os.environ.get("VISION_PROVIDER_ORDER", ""),
+            "prefer_local": os.environ.get("VISION_PREFER_LOCAL", "") in {"1", "true", "yes", "ja"},
+            "ollama_model": settings.ollama_model,
+            "available": [p.name for p in llm.providers() if not p.local]}
+
+
+@app.post("/api/settings")
+async def set_settings(body: SettingsIn) -> dict[str, Any]:
+    from .config import set_env
+    if body.language is not None:
+        val = body.language.lower().strip()
+        if val not in {"de", "en", "auto"}:
+            raise HTTPException(400, "language: de, en oder auto")
+        set_env("VISION_LANGUAGE", val)
+        settings.language = val
+    if body.provider_order is not None:
+        order = ",".join(x.strip().lower() for x in body.provider_order.split(",") if x.strip())
+        set_env("VISION_PROVIDER_ORDER", order)
+    if body.prefer_local is not None:
+        set_env("VISION_PREFER_LOCAL", "1" if body.prefer_local else "")
+    if body.ollama_model is not None and body.ollama_model.strip():
+        set_env("VISION_OLLAMA_MODEL", body.ollama_model.strip())
+        settings.ollama_model = body.ollama_model.strip()
+    await _broadcast({"type": "settings"})
+    return await get_settings()
+
+
 class LiveIn(BaseModel):
     on: bool
     goal: str = ""

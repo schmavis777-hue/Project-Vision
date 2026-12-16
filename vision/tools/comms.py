@@ -16,6 +16,7 @@ import httpx
 
 from ..config import settings
 from ..safety import redact
+from ..i18n import L
 from . import tool
 
 
@@ -107,8 +108,9 @@ def check_email(limit: int = 5, unread_only: bool = True, search: str = "") -> l
 
 
 def _email_summary(a: dict[str, Any]) -> str:
-    att = f"\nAnhang: {a.get('attachment')}" if a.get("attachment") else ""
-    return f"E-Mail senden an {a.get('to')}\nBetreff: {a.get('subject')}{att}\n\n{a.get('body', '')[:600]}"
+    att = f"\n{L('Anhang', 'Attachment')}: {a.get('attachment')}" if a.get("attachment") else ""
+    return (f"{L('E-Mail senden an', 'Send e-mail to')} {a.get('to')}\n{L('Betreff', 'Subject')}: {a.get('subject')}{att}"
+            f"\n\n{a.get('body', '')[:600]}")
 
 
 @tool(risky=True, enabled=_mail_enabled, summary=_email_summary)
@@ -199,7 +201,8 @@ def _ics_escape(t: str) -> str:
 
 
 def _event_summary(a: dict[str, Any]) -> str:
-    return f"Termin eintragen: {a.get('title')} am {a.get('start')}" + (f" @ {a['location']}" if a.get("location") else "")
+    return (f"{L('Termin eintragen', 'Add event')}: {a.get('title')} {L('am', 'on')} {a.get('start')}"
+            + (f" @ {a['location']}" if a.get("location") else ""))
 
 
 @tool(summary=_event_summary)

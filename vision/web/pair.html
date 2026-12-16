@@ -68,16 +68,49 @@ a{color:var(--c)}
     </div>
   </div>
 </main>
+<template id="en">
+  <h1>CONNECT PHONE</h1>
+  <p class="sub">Vision runs on this PC – your phone becomes a remote with microphone. Both devices must be on the same Wi-Fi.</p>
+  <div class="status"><span class="dot" id="dot"></span><span id="stateText">checking …</span><button id="toggle" class="on">TURN ON</button></div>
+  <div class="grid">
+    <div class="holo"><div id="qr">Phone access is off.<br>Turn it on above.</div><div class="url" id="url"></div></div>
+    <div class="holo">
+      <h2>1 · Scan the QR code</h2>
+      <ol>
+        <li>Open the phone camera, point it at the QR code and tap the link.</li>
+        <li class="warn">You'll see a warning “Your connection is not private”. That's expected – your PC created the certificate itself.<br>
+          <b>Android/Chrome:</b> “Advanced” → “Proceed to …” · <b>iPhone/Safari:</b> “Show details” → “visit this website”.</li>
+        <li>The first time you tap the microphone: <b>allow</b> access.</li>
+      </ol>
+      <h2>2 · Save as an app</h2>
+      <ol>
+        <li><b>iPhone:</b> Share icon → “Add to Home Screen”.</li>
+        <li><b>Android:</b> Menu ⋮ → “Install app” or “Add to Home screen”.</li>
+      </ol>
+      <h2>3 · Good to know</h2>
+      <ol>
+        <li>If Windows asks about the firewall when you turn this on: <b>allow private networks</b>.</li>
+        <li>The PC must be running. Chats, memory and reminders are the same on phone and PC.</li>
+        <li>Away from home: use the <b>Telegram bot</b> (voice messages work too) or install <a href="https://tailscale.com" target="_blank" rel="noopener">Tailscale</a>.</li>
+        <li>Lost your phone or shared the code? <a href="#" id="rotate">Create a new QR code</a> – all phones connected so far lose access immediately.</li>
+      </ol>
+    </div>
+  </div>
+</template>
 <script>
 "use strict";
+const EN = document.documentElement.lang === "en";
+if (EN){ document.querySelector("main").innerHTML = document.getElementById("en").innerHTML; document.title = "Vision – Connect phone"; }
 let on = false;
 async function load(){
   const s = await (await fetch("/api/phone")).json();
   on = s.enabled;
   document.getElementById("dot").classList.toggle("live", on);
-  document.getElementById("stateText").textContent = on ? `Handy-Zugang aktiv · ${s.ip}:${s.port}${s.https ? " · verschlüsselt" : ""}` : "Handy-Zugang ist aus";
-  const b = document.getElementById("toggle"); b.textContent = on ? "AUSSCHALTEN" : "EINSCHALTEN"; b.className = on ? "off" : "on";
-  document.getElementById("qr").innerHTML = on ? (s.qr || "QR-Code braucht: pip install segno") : "Handy-Zugang ist aus.<br>Schalte ihn oben ein.";
+  document.getElementById("stateText").textContent = on
+    ? (EN ? `Phone access active · ${s.ip}:${s.port}${s.https ? " · encrypted" : ""}` : `Handy-Zugang aktiv · ${s.ip}:${s.port}${s.https ? " · verschlüsselt" : ""}`)
+    : (EN ? "Phone access is off" : "Handy-Zugang ist aus");
+  const b = document.getElementById("toggle"); b.textContent = on ? (EN ? "TURN OFF" : "AUSSCHALTEN") : (EN ? "TURN ON" : "EINSCHALTEN"); b.className = on ? "off" : "on";
+  document.getElementById("qr").innerHTML = on ? (s.qr || "pip install segno") : (EN ? "Phone access is off.<br>Turn it on above." : "Handy-Zugang ist aus.<br>Schalte ihn oben ein.");
   document.getElementById("url").textContent = on ? s.url : "";
 }
 document.getElementById("toggle").onclick = async () => {
@@ -86,7 +119,7 @@ document.getElementById("toggle").onclick = async () => {
 };
 document.getElementById("rotate").onclick = async e => {
   e.preventDefault();
-  if (!confirm("Neuen Code erstellen? Bereits verbundene Handys müssen neu scannen.")) return;
+  if (!confirm(EN ? "Create a new code? Phones already connected must scan again." : "Neuen Code erstellen? Bereits verbundene Handys müssen neu scannen.")) return;
   await fetch("/api/phone", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({rotate: true})});
   load();
 };

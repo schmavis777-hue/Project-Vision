@@ -23,6 +23,7 @@ from typing import Any, Callable
 
 from . import llm, scheduler
 from .config import settings
+from .i18n import L, t
 from .tools import tool
 
 log = logging.getLogger("vision.live")
@@ -109,8 +110,8 @@ class LiveWatcher:
                 await asyncio.sleep(self.interval)
                 if time.time() - self.started > max_min * 60:
                     await self.stop("Zeitlimit erreicht")
-                    await scheduler.notify({"type": "live", "title": "Live-Modus beendet",
-                                            "text": f"Nach {int(max_min)} Minuten automatisch ausgeschaltet."})
+                    await scheduler.notify({"type": "live", "title": t("live_ended"),
+                                            "text": t("live_ended_text", m=int(max_min))})
                     return
                 await self.tick()
         except asyncio.CancelledError:
@@ -143,7 +144,7 @@ class LiveWatcher:
         msg = str(result.get("nachricht") or "").strip()
         if result.get("melden") and msg and not self._duplicate(msg):
             self.hints.append(msg)
-            await scheduler.notify({"type": "live", "title": "Vision · Live", "text": msg})
+            await scheduler.notify({"type": "live", "title": t("live_title"), "text": msg})
             return msg
         return None
 
@@ -168,7 +169,7 @@ class LiveWatcher:
             "Fehlermeldung oder Warnung, ein offensichtlicher Fehler im sichtbaren Code oder Text, etwas, "
             "das direkt zu seinem Ziel passt (z. B. ein besserer Zug, eine Lösung), ein Sicherheitsrisiko "
             "(Phishing, verdächtiger Link), eine Frist. Bei normalem Arbeiten, Lesen, Videos: melden=false.\n"
-            "Antworte NUR mit JSON in der Sprache des Bildschirms bzw. Deutsch:\n"
+            f"Antworte NUR mit JSON, Texte auf {t('live_lang')}:\n"
             '{"zusammenfassung": "1 Satz: was gerade zu sehen ist", "melden": true|false, '
             '"nachricht": "max. 2 kurze Sätze, direkt und konkret"}'
         )
@@ -195,14 +196,14 @@ class LiveWatcher:
         """Für den System-Prompt: was der Nutzer gerade sieht."""
         if not self.on or not self.summary or time.time() - self.summary_at > 180:
             return ""
-        return f"Live-Modus ist an. Auf dem Bildschirm des Nutzers gerade: {self.summary}"
+        return t("live_ctx", v=self.summary)
 
 
 watcher = LiveWatcher()
 
 
 # ---------------------------------------------------------------------------- Werkzeuge
-@tool(summary=lambda a: f"Live-Modus an: {a.get('goal') or 'allgemein'}")
+@tool(summary=lambda a: f"{L('Live-Modus an', 'Live mode on')}: {a.get('goal') or L('allgemein', 'general')}")
 async def start_live_mode(goal: str = "", interval_seconds: int = 8) -> str:
     """Startet den Live-Modus: Vision schaut regelmäßig auf den Bildschirm und meldet sich von selbst mit Hinweisen.
     Nutzen, wenn der Nutzer sagt „schau mit“, „pass auf meinen Bildschirm auf“, „hilf mir beim Spielen/Programmieren“.

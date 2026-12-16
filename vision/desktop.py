@@ -31,6 +31,12 @@ import httpx
 from . import autostart
 from .config import settings
 
+
+def L(de: str, en: str) -> str:  # noqa: N802
+    """Text in der eingestellten Sprache."""
+    from .i18n import lang
+    return en if lang() == "en" else de
+
 STATE_COLORS = {  # (Kern, Glühen)
     "idle": ("#4fd8ff", "#0e5a75"),
     "listening": ("#5dffd0", "#11705a"),
@@ -212,8 +218,9 @@ class Widget:
         cv.create_oval(c - r - 3, c - r - 3, c + r + 3, c + r + 3, fill=glow, outline="")
         cv.create_oval(c - r, c - r, c + r, c + r, fill=core, outline="")
         cv.create_oval(c - r * 0.45, c - r * 0.45, c + r * 0.45, c + r * 0.45, fill="#ffffff", outline="")
-        text = self.label or {"offline": "startet …", "thinking": "analysiert", "listening": "hört zu",
-                              "speaking": "spricht", "error": "Störung"}.get(self.state, "")
+        text = self.label or {"offline": L("startet …", "starting …"), "thinking": L("analysiert", "analysing"),
+                              "listening": L("hört zu", "listening"), "speaking": L("spricht", "speaking"),
+                              "error": L("Störung", "fault")}.get(self.state, "")
         if self.live:
             if int(t * 1.25) % 2 == 0:
                 cv.create_oval(c + 30, 8, c + 38, 16, fill="#ff4d5e", outline="")
@@ -255,19 +262,19 @@ class Widget:
     def _menu(self, e: Any) -> None:
         tk = self.tk
         m = tk.Menu(self.root, tearoff=0)
-        m.add_command(label="Schnellfrage", command=self.toggle_panel)
-        m.add_command(label="🎤 Sprechen", command=self.listen)
-        m.add_command(label="HUD öffnen", command=self.open_hud)
-        m.add_command(label="📱 Handy verbinden", command=self.open_pair)
+        m.add_command(label=L("Schnellfrage", "Quick question"), command=self.toggle_panel)
+        m.add_command(label=L("🎤 Sprechen", "🎤 Speak"), command=self.listen)
+        m.add_command(label=L("HUD öffnen", "Open HUD"), command=self.open_hud)
+        m.add_command(label=L("📱 Handy verbinden", "📱 Connect phone"), command=self.open_pair)
         live = tk.BooleanVar(value=self.live)
-        m.add_checkbutton(label="👁 Live-Modus (mitschauen)", variable=live, command=lambda: self.set_live(live.get()))
-        m.add_command(label="Neues Gespräch", command=self.new_conv)
+        m.add_checkbutton(label=L("👁 Live-Modus (mitschauen)", "👁 Live mode (watch screen)"), variable=live, command=lambda: self.set_live(live.get()))
+        m.add_command(label=L("Neues Gespräch", "New chat"), command=self.new_conv)
         m.add_separator()
         auto = tk.BooleanVar(value=autostart.is_enabled())
-        m.add_checkbutton(label="Mit dem PC starten", variable=auto,
+        m.add_checkbutton(label=L("Mit dem PC starten", "Start with my PC"), variable=auto,
                           command=lambda: autostart.set_enabled(auto.get(), voice=self.voice))
         m.add_separator()
-        m.add_command(label="Beenden", command=self.quit)
+        m.add_command(label=L("Beenden", "Quit"), command=self.quit)
         m.tk_popup(e.x_root, e.y_root)
 
     def open_hud(self) -> None:
@@ -282,10 +289,10 @@ class Widget:
                 r = httpx.post(f"{_base()}/api/live", headers=_headers(), json={"on": on}, timeout=15)
                 if r.status_code != 200:
                     msg = r.json().get("detail", "Live-Modus konnte nicht starten.")
-                    self.call_soon(lambda: self.notify("Live-Modus", msg))
+                    self.call_soon(lambda: self.notify(L("Live-Modus", "Live mode"), msg))
             except Exception as exc:  # noqa: BLE001
                 err = str(exc)
-                self.call_soon(lambda: self.notify("Live-Modus", err))
+                self.call_soon(lambda: self.notify(L("Live-Modus", "Live mode"), err))
         threading.Thread(target=run, daemon=True).start()
 
     def open_pair(self) -> None:
@@ -418,7 +425,7 @@ class Widget:
         if self.panel:
             self.mic_btn.configure(bg="#ff4d5e", fg="#02101a")
         self._beep(880)
-        self.state, self.label = "listening", "hört zu"
+        self.state, self.label = "listening", L("hört zu", "listening")
         threading.Thread(target=self._listen_thread, daemon=True).start()
 
     def _listen_thread(self) -> None:
@@ -429,7 +436,7 @@ class Widget:
             import numpy as np
             import sounddevice as sd
         except ImportError:
-            self.events.put(("call", lambda: self._mic_done(None, "Mikrofon braucht: pip install \"vision-assistant[voice]\"")))
+            self.events.put(("call", lambda: self._mic_done(None, L("Mikrofon braucht", "Microphone needs") + ": pip install \"vision-assistant[voice]\"")))
             return
         rate, frame = 16000, 480
         chunks, voiced, silence, noise = [], 0, 0, 0.01
@@ -453,7 +460,7 @@ class Widget:
                     if not voiced and len(chunks) > 200:  # 6 s nichts gesagt
                         break
         except Exception as exc:  # noqa: BLE001
-            msg = f"Mikrofon-Fehler: {exc}"
+            msg = L("Mikrofon-Fehler", "Microphone error") + f": {exc}"
             self.events.put(("call", lambda: self._mic_done(None, msg)))
             return
         if voiced < 6:
@@ -470,7 +477,7 @@ class Widget:
             r = httpx.post(f"{_base()}/api/transcribe", headers=_headers(), timeout=120,
                            files={"file": ("mic.wav", buf.getvalue(), "audio/wav")})
             text = r.json().get("text", "") if r.status_code == 200 else None
-            err = None if r.status_code == 200 else r.json().get("detail", "Spracherkennung fehlgeschlagen")
+            err = None if r.status_code == 200 else r.json().get("detail", L("Spracherkennung fehlgeschlagen", "Speech recognition failed"))
         except Exception as exc:  # noqa: BLE001
             text, err = None, str(exc)
         self.events.put(("call", lambda: self._mic_done(text, err)))
@@ -523,7 +530,7 @@ class Widget:
             return
         if self.panel:
             self.entry.delete(0, "end")
-            self._write(("\n\n" if self.out.get("1.0", "end").strip() else "") + f"Du: {text}\n", "you")
+            self._write(("\n\n" if self.out.get("1.0", "end").strip() else "") + f"{L('Du', 'You')}: {text}\n", "you")
         self.busy = True
         self._voice_reply = voice
         threading.Thread(target=self._ask_thread, args=(text, voice), daemon=True).start()
@@ -646,7 +653,7 @@ def start_hotkeys(widget: Widget) -> str | None:
                 if msg.message == 0x0312:  # WM_HOTKEY
                     widget.call_soon(widget.listen if msg.wParam == 1 else widget.open_panel)
         threading.Thread(target=win_loop, daemon=True, name="hotkeys").start()
-        return f"{HOTKEY_TALK} = sprechen, {HOTKEY_TYPE} = tippen"
+        return _hotkey_hint()
     try:
         from pynput import keyboard
     except ImportError:
@@ -655,7 +662,11 @@ def start_hotkeys(widget: Widget) -> str | None:
         "<ctrl>+<alt>+v": lambda: widget.call_soon(widget.listen),
         "<ctrl>+<alt>+<space>": lambda: widget.call_soon(widget.open_panel),
     }).start()
-    return f"{HOTKEY_TALK} = sprechen, {HOTKEY_TYPE} = tippen"
+    return _hotkey_hint()
+
+
+def _hotkey_hint() -> str:
+    return L("Strg+Alt+V = sprechen, Strg+Alt+Leertaste = tippen", "Ctrl+Alt+V = speak, Ctrl+Alt+Space = type")
 
 
 # =============================================================================== Tray
@@ -675,19 +686,19 @@ def start_tray(widget: Widget) -> None:
         return lambda icon, item: widget.call_soon(fn)
 
     menu = pystray.Menu(
-        pystray.MenuItem("Schnellfrage", ui(widget.toggle_panel), default=True),
-        pystray.MenuItem("Sprechen", ui(widget.listen)),
-        pystray.MenuItem("HUD öffnen", ui(widget.open_hud)),
-        pystray.MenuItem("Handy verbinden", ui(widget.open_pair)),
-        pystray.MenuItem("Live-Modus (mitschauen)", lambda icon, item: widget.set_live(not widget.live),
+        pystray.MenuItem(L("Schnellfrage", "Quick question"), ui(widget.toggle_panel), default=True),
+        pystray.MenuItem(L("Sprechen", "Speak"), ui(widget.listen)),
+        pystray.MenuItem(L("HUD öffnen", "Open HUD"), ui(widget.open_hud)),
+        pystray.MenuItem(L("Handy verbinden", "Connect phone"), ui(widget.open_pair)),
+        pystray.MenuItem(L("Live-Modus (mitschauen)", "Live mode (watch screen)"), lambda icon, item: widget.set_live(not widget.live),
                          checked=lambda item: widget.live),
-        pystray.MenuItem("Widget ein-/ausblenden", ui(lambda: widget.root.withdraw()
+        pystray.MenuItem(L("Widget ein-/ausblenden", "Show/hide widget"), ui(lambda: widget.root.withdraw()
                                                        if widget.root.state() == "normal" else widget.root.deiconify())),
-        pystray.MenuItem("Mit dem PC starten", lambda icon, item: autostart.set_enabled(not autostart.is_enabled(),
+        pystray.MenuItem(L("Mit dem PC starten", "Start with my PC"), lambda icon, item: autostart.set_enabled(not autostart.is_enabled(),
                                                                                          voice=widget.voice),
                          checked=lambda item: autostart.is_enabled()),
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Beenden", lambda icon, item: (icon.stop(), widget.call_soon(widget.quit))),
+        pystray.MenuItem(L("Beenden", "Quit"), lambda icon, item: (icon.stop(), widget.call_soon(widget.quit))),
     )
     icon = pystray.Icon("vision", img, "Vision", menu)
     threading.Thread(target=icon.run, daemon=True).start()
@@ -725,9 +736,9 @@ def main(voice: bool | None = None) -> None:
     keys = start_hotkeys(w)
     hints = []
     if voice:
-        hints.append("Sag „Vision, …“ – auch aus jedem anderen Fenster")
+        hints.append(L("Sag „Vision, …“ – auch aus jedem anderen Fenster", "Say “Vision, …” – from any window"))
     if keys:
         hints.append(keys)
     if hints:
-        w.root.after(2500, lambda: w.notify("Vision ist bereit", "\n".join(hints)))
+        w.root.after(2500, lambda: w.notify(L("Vision ist bereit", "Vision is ready"), "\n".join(hints)))
     w.run()

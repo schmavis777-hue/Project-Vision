@@ -1,0 +1,198 @@
+<div align="center">
+
+# 👁️ Project Vision
+
+### Your personal AI assistant – smart, fast, installed in 2 minutes.
+
+Talk to it, type to it, show it your screen or send it files. Vision searches the web, remembers what matters to you,
+reminds you of things, controls your PC – and always asks before doing anything with consequences.
+
+**Free · local-first · Windows, macOS, Linux · phone · English & German**
+
+[🇩🇪 Deutsche Version](README.md)
+
+<img src="docs/screenshots/en/answer.png" alt="Vision HUD with reactor core, an answer with a table and diagnostics" width="900">
+
+</div>
+
+---
+
+## What you need
+
+| | Required? | What for |
+|---|---|---|
+| **Windows 10/11** (or macOS / Linux) | yes | Vision runs on your PC |
+| **Internet** | for the installation and cloud AI | Vision also works offline with Ollama |
+| **One free API key** (NVIDIA, Groq or Gemini) | recommended | the "brain" in the cloud – fast and smart |
+| **Python 3.10–3.13** | yes | the installer installs it for you on Windows |
+| **Ollama** | optional | local AI as a backup without internet |
+| **Microphone + speakers** | optional | to talk to Vision |
+| ~2 GB free disk space | yes | 5 GB with the local AI |
+
+You do **not** need Node.js, Rust, OmniRoute or any programming knowledge.
+
+---
+
+## Installation – step by step
+
+### Step 1: Download Vision
+
+1. On this page click **Code → Download ZIP**.
+2. Right-click the ZIP → **Extract All …** and choose a permanent place, e.g. `C:\Users\YOURNAME\Vision` (not the Downloads folder – Vision runs from there).
+
+### Step 2: Get a free API key
+
+An API key is like a password that lets Vision use the AI in the cloud. One is enough; two make Vision more reliable. All three are free and need no credit card.
+
+| Provider | Strength | Get your key | Starts with |
+|---|---|---|---|
+| **NVIDIA** | Nemotron 3.5 Lightning, fast and great with tools | [build.nvidia.com](https://build.nvidia.com) → open a model → **Get API Key** | `nvapi-` |
+| **Groq** | extremely fast answers | [console.groq.com/keys](https://console.groq.com/keys) → **Create API Key** | `gsk_` |
+| **Google Gemini** | very smart, understands images and your screen | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) → **Create API key** | `AIza` |
+
+Copy the key somewhere safe for a moment and never share it.
+
+### Step 3: Install
+
+1. Double-click **`Install-Vision.cmd`** in the Vision folder.
+2. If Windows says "Windows protected your PC": click **More info → Run anyway**.
+3. If Python is missing, the installer installs it – confirm the Windows prompts with **Yes**.
+4. Wait 1–3 minutes until "packages installed" appears.
+5. The setup assistant asks a few questions. Type the answer and press **Enter** (Enter alone skips a question):
+
+| Question | What to enter |
+|---|---|
+| Sprache / Language | **`en`** for English |
+| What's your name? / Your city | your first name / e.g. London (for the weather) |
+| NVIDIA_API_KEY, GROQ_API_KEY, GEMINI_API_KEY … | paste your key(s) from step 2 (right-click = paste), leave the others empty |
+| Provider order | e.g. `nvidia,groq,gemini` – or leave empty |
+| OmniRoute address | leave empty unless you already use OmniRoute |
+| Local model | press Enter (see step 4) |
+| Phone, Telegram, e-mail, calendar | leave empty for now (see "Extras") |
+| Start Vision with your PC? | **Enter** = yes |
+
+6. The installer puts a **Vision** shortcut on your desktop and starts Vision.
+
+Your answers are stored in `C:\Users\YOURNAME\.vision\.env`. Run **`Setup-Vision.cmd`** any time to change them.
+
+### Step 4 (optional): Local AI as a backup
+
+With Ollama, Vision still answers without internet or when all free limits are used up – it switches automatically.
+
+1. Install Ollama from [ollama.com/download](https://ollama.com/download).
+2. Open the **Command Prompt** (Windows key, type `cmd`, Enter) and run: `ollama pull qwen3:4b`
+3. Wait until the download (~2.5 GB) has finished.
+
+### Step 5: Use Vision
+
+A glowing orb appears in the bottom-right corner, plus an icon in the taskbar. Allow microphone access the first time Windows asks.
+
+| How | What happens |
+|---|---|
+| Say **"Vision, what's the weather?"** | Vision listens in the background and answers out loud – even when you're in another app |
+| **Ctrl+Alt+V** | talk right away, from any window (a beep = Vision is listening) |
+| **Ctrl+Alt+Space** | open the quick-question window and type |
+| Click the orb | quick-question window with a microphone button |
+| Double-click the orb | the big HUD in your browser |
+| Right-click the orb | menu: HUD, new chat, connect phone, live mode, autostart, quit |
+
+Good first questions: *"What time is it?"* · *"Remind me about the tea in 10 minutes."* · *"Open YouTube."* · *"What's new in tech?"* · *"Write me a cover letter as a Word document."*
+
+For actions with consequences (sending e-mail, overwriting files, shutting down the PC) Vision **always asks first** – nothing happens until you say "yes".
+
+### Switch between English and German
+
+HUD → ⚙ (top right) → **System → Settings → Language**: *English*, *Deutsch* or *Automatic* (Vision answers in the language you write in). The whole interface switches right away.
+
+---
+
+## Features
+
+- 🧠 **Smart routing & fallback** – NVIDIA, Groq, Gemini, OpenRouter, Mistral, Anthropic, OpenAI, any OpenAI-compatible endpoint, OmniRoute and local Ollama. Rate limit or outage → the next provider answers automatically. Simple questions go to a fast model, hard ones to a strong one.
+- 🔁 **Multi-step agent** – searches the web, reads pages, calculates exactly, uses several tools at once and checks its result.
+- 💾 **Memory** – learns lasting facts about you automatically and brings the relevant ones into every answer. View and edit it in the HUD.
+- 🗣️ **Voice** – hands-free "Vision, …" from any window, local speech recognition (Whisper), natural neural voices.
+- 👁 **Live mode** – Vision watches your screen every few seconds and speaks up on its own when it notices something: an error, a bug in your code, a better chess move, a suspicious e-mail. Say *"Vision, watch my screen"*.
+- 📎 **Send files** – PDF, Word, Excel, PowerPoint, CSV, text and code via 📎, drag & drop, phone or Telegram. *"Summarise this"*, *"Send it to Lea"*.
+- 📧 **E-mail** (read + send with confirmation, any common provider), 📅 **calendar** (read + add events), 📝 **Word documents**, ⏰ **reminders**, 🌦 **weather**, 💻 **PC control** (apps, media, volume, clipboard, screen).
+- 📱 **Phone app** – scan a QR code, add to the home screen, talk to Vision from your phone (same Wi-Fi).
+- 🎛️ **Holographic HUD** – reactor core, live diagnostics, activity log, boot sequence – plus the floating desktop orb.
+- 🔒 **Privacy & safety** – listens on localhost only, secrets are redacted before reaching a cloud model, every risky action needs your "yes", everything stays in `~/.vision`.
+
+## Settings
+
+| What | Where |
+|---|---|
+| Language, provider order, local-first, local model | HUD → System → Settings |
+| Everything else | `C:\Users\YOURNAME\.vision\.env` – see [`.env.example`](.env.example) |
+| Fallback order | `VISION_PROVIDER_ORDER=nvidia,groq,gemini` (Ollama always comes last) |
+| Private mode | `VISION_PREFER_LOCAL=1` (local AI first) and `VISION_SCREEN_CLOUD=0` (screenshots never leave your PC) |
+
+## Extras (optional)
+
+| Feature | What you need | Line in `.env` |
+|---|---|---|
+| Read and send e-mail | your address and an **app password** (Gmail: myaccount.google.com → Security → App passwords; Outlook: account.microsoft.com → Security) | `EMAIL_ADDRESS=` and `EMAIL_PASSWORD=` |
+| Read your calendar | the secret iCal address (Google Calendar → Settings → your calendar → "Secret address in iCal format") | `GOOGLE_CALENDAR_ICS=` |
+| Telegram on your phone | a bot token from @BotFather; then send `/start` to your bot – it tells you your chat ID | `TELEGRAM_BOT_TOKEN=` and `TELEGRAM_CHAT_ID=` |
+| OmniRoute | OmniRoute already running on your PC | `OMNIROUTE_URL=http://127.0.0.1:20128` |
+| Morning briefing | a time | `VISION_BRIEFING_TIME=07:30` |
+
+**Phone app:** right-click the orb → **Connect phone** → **Turn on** → scan the QR code → confirm the "not private" warning once (your PC made its own certificate so the microphone works) → save it to your home screen.
+
+## Troubleshooting
+
+`Pruefen-Vision.cmd` ("check Vision") tests every AI provider and shows what's missing.
+
+| Problem | Fix |
+|---|---|
+| "No AI model reachable" | run `Pruefen-Vision.cmd`; if no provider shows ✓, add a key again (`Setup-Vision.cmd`) or start Ollama |
+| A provider shows ✗ HTTP 401 | the key was copied wrong – paste it again |
+| A provider shows ✗ HTTP 404 | the model name changed – Vision automatically uses the next provider |
+| Vision doesn't react to "Vision" | Windows Settings → Privacy → Microphone → allow desktop apps. The very first time, Vision downloads the speech model (~500 MB) |
+| No sound | check your speakers; in the HUD turn on the speaker icon (top right) |
+| The orb is gone | taskbar icon → "Show/hide widget", or double-click the **Vision** desktop shortcut |
+| Stop starting with Windows | right-click the orb → untick "Start with my PC" |
+| More details about an error | open `C:\Users\YOURNAME\.vision\vision.log` |
+
+**Uninstall:** turn off autostart, quit Vision, then delete the Vision folder and `C:\Users\YOURNAME\.vision`.
+
+## Commands
+
+```text
+vision desktop         floating orb + tray (recommended on Windows)
+vision                 server + HUD in the browser
+vision chat            chat in the terminal
+vision ask "…"         one question, one answer
+vision setup           setup assistant
+vision doctor          check everything
+vision autostart on    start with your PC
+vision phone on        connect your phone (shows the QR code)
+```
+
+## Developers
+
+```bash
+pip install -e ".[all,dev]"
+pytest
+```
+
+Add a tool in six lines – drop a file into `~/.vision/plugins/`:
+
+```python
+from vision.tools import tool
+
+@tool
+def roll_dice(sides: int = 6) -> str:
+    """Rolls a die with `sides` sides."""
+    import random
+    return str(random.randint(1, sides))
+```
+
+Connect MCP servers (GitHub, Notion, Home Assistant …) via `~/.vision/mcp.json` – see [`examples/mcp.json`](examples/mcp.json).
+
+## Credits
+
+Inspired by **[OpenUltron](https://github.com/codeWithNitish01/OpenUltron)** and the underlying **[OpenJarvis](https://github.com/open-jarvis/OpenJarvis)** (Stanford Hazy Research & Scaling Intelligence Lab). Vision is an independent re-implementation and not affiliated with these projects. Fonts: Orbitron, Rajdhani, Share Tech Mono (SIL Open Font License).
+
+License: [Apache 2.0](LICENSE)

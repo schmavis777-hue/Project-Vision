@@ -7,7 +7,9 @@
 Sprich mit ihm, schreib ihm, zeig ihm deinen Bildschirm. Vision sucht im Web, merkt sich, was dir wichtig ist,
 erinnert dich an Dinge, steuert deinen PC – und fragt immer, bevor es etwas mit Folgen tut.
 
-**Kostenlos · lokal-first · Windows, macOS, Linux · Handy**
+**Kostenlos · lokal-first · Windows, macOS, Linux · Handy · Deutsch & Englisch**
+
+[🇬🇧 English version & installation guide](README.en.md)
 
 <img src="docs/screenshots/antwort.png" alt="Vision HUD mit Reaktor-Kern, Antwort mit Tabelle und Diagnose-Anzeigen" width="900">
 
@@ -82,6 +84,10 @@ Einen reicht, alle sind kostenlos:
 **Tipp:** Groq + Gemini zusammen = schnell *und* klug *und* ausfallsicher.
 **Ganz ohne Internet?** [Ollama](https://ollama.com) installieren, `ollama pull qwen3:4b` – Vision nutzt es automatisch.
 
+### Sprache
+
+HUD → ⚙ → **System → Einstellungen → Sprache**: *Deutsch*, *English* oder *Automatisch* (Vision antwortet in der Sprache, in der du schreibst). Die ganze Oberfläche, das Widget, der Einrichtungsassistent und die Antworten stellen sich um. Oder in der `.env`: `VISION_LANGUAGE=en`.
+
 ### Reihenfolge & Fallback
 
 Vision fragt die Anbieter in dieser Reihenfolge und springt bei Ausfall, Rate-Limit oder fehlendem Internet automatisch weiter:
@@ -90,7 +96,7 @@ Vision fragt die Anbieter in dieser Reihenfolge und springt bei Ausfall, Rate-Li
 2. **Cloud-Anbieter** mit API-Key: Groq → Gemini → Anthropic → OpenAI → Mistral → NVIDIA → OpenRouter → eigener Endpunkt
 3. **Ollama lokal** – der letzte Rettungsanker, funktioniert komplett offline
 
-`VISION_PREFER_LOCAL=1` dreht das um (erst lokal, Cloud nur als Reserve). **Jeder OpenAI-kompatible Dienst** (LM Studio, vLLM, LocalAI, Together, DeepSeek, Firmen-Gateway …) geht über `CUSTOM_BASE_URL` + `CUSTOM_API_KEY` + `CUSTOM_MODEL`.
+Am einfachsten im HUD unter **System → Einstellungen** (Reihenfolge, „Zuerst lokal“, lokales Modell). `VISION_PREFER_LOCAL=1` dreht das um (erst lokal, Cloud nur als Reserve). **Jeder OpenAI-kompatible Dienst** (LM Studio, vLLM, LocalAI, Together, DeepSeek, Firmen-Gateway …) geht über `CUSTOM_BASE_URL` + `CUSTOM_API_KEY` + `CUSTOM_MODEL`.
 
 `vision doctor` prüft danach jeden Anbieter und zeigt die Antwortzeit.
 

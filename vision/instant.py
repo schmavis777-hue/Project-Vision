@@ -9,9 +9,6 @@ import re
 from datetime import datetime
 from typing import Callable
 
-_DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
-_MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
-           "November", "Dezember"]
 
 _NUM = {"eine": 1, "einen": 1, "ein": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf": 5, "zehn": 10, "fünfzehn": 15,
         "zwanzig": 20, "dreißig": 30, "halbe": 0.5, "one": 1, "two": 2, "three": 3, "five": 5, "ten": 10,
@@ -20,17 +17,22 @@ _NUM = {"eine": 1, "einen": 1, "ein": 1, "zwei": 2, "drei": 3, "vier": 4, "fünf
 
 def _clean(text: str) -> str:
     t = text.lower().strip()
-    t = re.sub(r"^(hey |hallo |ok |okay )?(vision)[,!.]?\s*", "", t)
+    t = re.sub(r"^(hey |hallo |hello |hi |ok |okay )?(vision)[,!.]?\s*", "", t)
     return re.sub(r"[?!.,]+$", "", t).strip()
 
 
 def _time(_: re.Match[str]) -> str:
-    return f"Es ist {datetime.now():%H:%M} Uhr."
+    from .i18n import lang, t
+    n = datetime.now()
+    return t("time", v=f"{n:%H:%M}" if lang() == "de" else f"{n:%I:%M %p}".lstrip("0"))
 
 
 def _date(_: re.Match[str]) -> str:
-    n = datetime.now()
-    return f"Heute ist {_DAYS[n.weekday()]}, der {n.day}. {_MONTHS[n.month - 1]} {n.year}."
+    from .i18n import DAYS, MONTHS, lang, t
+    n, lg = datetime.now(), lang()
+    if lg == "en":
+        return t("date", v=f"{DAYS['en'][n.weekday()]}, {MONTHS['en'][n.month - 1]} {n.day}, {n.year}")
+    return t("date", v=f"{DAYS['de'][n.weekday()]}, der {n.day}. {MONTHS['de'][n.month - 1]} {n.year}")
 
 
 def _timer(m: re.Match[str]) -> str:
@@ -42,9 +44,9 @@ def _timer(m: re.Match[str]) -> str:
     minutes = n * (60 if unit.startswith(("stund", "hour")) else 1 / 60 if unit.startswith(("sek", "sec")) else 1)
     if minutes <= 0:
         return ""
-    store().add_reminder("⏰ Timer abgelaufen", time.time() + minutes * 60)
-    label = f"{raw} {unit}"
-    return f"Timer läuft: {label}."
+    from .i18n import t
+    store().add_reminder(t("timer_done"), time.time() + minutes * 60)
+    return t("timer", v=f"{raw} {unit}")
 
 
 def _media(action: str, steps: int = 1) -> Callable[[re.Match[str]], str]:
@@ -54,8 +56,9 @@ def _media(action: str, steps: int = 1) -> Callable[[re.Match[str]], str]:
             media_control(action, steps)  # type: ignore[arg-type]
         except Exception:  # noqa: BLE001
             return ""
-        return {"play_pause": "Okay.", "next": "Nächster Titel.", "previous": "Vorheriger Titel.",
-                "volume_up": "Lauter.", "volume_down": "Leiser.", "mute": "Stumm geschaltet."}[action]
+        from .i18n import t
+        return t({"play_pause": "play", "next": "next", "previous": "prev", "volume_up": "vol_up",
+                  "volume_down": "vol_down", "mute": "mute"}[action])
     return run
 
 
@@ -65,7 +68,8 @@ def _open(m: re.Match[str]) -> str:
     if len(name.split()) > 3:
         return ""
     open_app(name)
-    return f"Öffne {name}."
+    from .i18n import t
+    return t("opening", v=name)
 
 
 _RULES: list[tuple[re.Pattern[str], Callable[[re.Match[str]], str]]] = [
@@ -76,10 +80,10 @@ _RULES: list[tuple[re.Pattern[str], Callable[[re.Match[str]], str]]] = [
     (re.compile(r"^(stell(e)? (einen |mir einen )?)?timer (auf |für |for )?(?P<n>[\d,.]+|\w+) "
                 r"(?P<u>sekunden?|minuten?|min|stunden?|seconds?|minutes?|hours?)$"), _timer),
     (re.compile(r"^(set a )?timer (for )?(?P<n>[\d.]+|\w+) (?P<u>seconds?|minutes?|hours?)$"), _timer),
-    (re.compile(r"^(lauter|mach lauter|volume up|louder)$"), _media("volume_up", 5)),
-    (re.compile(r"^(leiser|mach leiser|volume down|quieter)$"), _media("volume_down", 5)),
-    (re.compile(r"^(stumm|ton aus|mute)$"), _media("mute")),
-    (re.compile(r"^(pause|pausieren|stopp? die musik|weiter ?spielen|play|resume|abspielen)$"), _media("play_pause")),
+    (re.compile(r"^(lauter|mach lauter|volume up|louder|turn it up)$"), _media("volume_up", 5)),
+    (re.compile(r"^(leiser|mach leiser|volume down|quieter|turn it down)$"), _media("volume_down", 5)),
+    (re.compile(r"^(stumm|ton aus|mute|unmute)$"), _media("mute")),
+    (re.compile(r"^(pause|pausieren|stopp? die musik|weiter ?spielen|play|resume|abspielen|pause (the )?music|stop (the )?music)$"), _media("play_pause")),
     (re.compile(r"^(nächster (song|titel)|nächstes lied|skip|next( song| track)?)$"), _media("next")),
     (re.compile(r"^(vorheriger (song|titel)|letztes lied|previous( song| track)?)$"), _media("previous")),
     (re.compile(r"^(öffne|starte|open|launch) (?P<app>[\w .\-]+)$"), _open),

@@ -56,7 +56,8 @@ async def tick() -> int:
     fired = 0
     s = store()
     for r in s.due_reminders():
-        await notify({"type": "reminder", "title": "Erinnerung", "text": r["text"], "id": r["id"]})
+        from .i18n import t
+        await notify({"type": "reminder", "title": t("reminder"), "text": r["text"], "id": r["id"]})
         nxt = _next_due(r["due"], r["repeat"])
         while nxt and nxt <= datetime.now().timestamp():
             nxt = _next_due(nxt, r["repeat"])
@@ -75,10 +76,9 @@ async def _briefing_loop() -> None:
         now = datetime.now()
         if now.strftime("%H:%M") == at and last != now.strftime("%Y-%m-%d"):
             last = now.strftime("%Y-%m-%d")
-            text, _ = await ask(
-                "Erstelle mein kurzes Morgen-Briefing: Wetter heute, meine Termine heute, offene "
-                "Erinnerungen und eine motivierende Zeile. Kompakt.", channel="chat")
-            await notify({"type": "briefing", "title": "Guten Morgen", "text": text})
+            from .i18n import t
+            text, _ = await ask(t("briefing_prompt"), channel="chat")
+            await notify({"type": "briefing", "title": t("morning"), "text": text})
         await asyncio.sleep(20)
 
 

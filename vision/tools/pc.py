@@ -13,6 +13,7 @@ import webbrowser
 from typing import Literal
 
 from ..config import settings
+from ..i18n import L
 from . import tool
 
 OS = platform.system()  # "Windows" | "Darwin" | "Linux"
@@ -39,7 +40,7 @@ _WEB = {"youtube": "https://youtube.com", "google": "https://google.com", "gmail
         "whatsapp": "https://web.whatsapp.com", "kalender": "https://calendar.google.com"}
 
 
-@tool(summary=lambda a: f"Öffne {a.get('name')}")
+@tool(summary=lambda a: f"{L('Öffne', 'Open')} {a.get('name')}")
 def open_app(name: str) -> str:
     """Öffnet ein Programm, eine Webseite oder einen Ordner auf dem PC (z. B. "Spotify", "Rechner", "youtube").
 
@@ -129,7 +130,7 @@ def read_clipboard() -> str:
     return _run(["xclip", "-selection", "clipboard", "-o"])[:12000]
 
 
-@tool(summary=lambda a: f"In Zwischenablage kopieren ({len(a.get('text', ''))} Zeichen)")
+@tool(summary=lambda a: f"{L('In Zwischenablage kopieren', 'Copy to clipboard')} ({len(a.get('text', ''))} {L('Zeichen', 'characters')})")
 def write_clipboard(text: str) -> str:
     """Kopiert Text in die Zwischenablage.
 
@@ -219,7 +220,7 @@ def lock_screen() -> str:
     return "Bildschirm gesperrt."
 
 
-@tool(risky=True, summary=lambda a: f"PC: {a.get('action')}")
+@tool(risky=True, summary=lambda a: f"PC: {dict(shutdown=L('herunterfahren', 'shut down'), restart=L('neu starten', 'restart'), sleep=L('Ruhezustand', 'sleep')).get(a.get('action'), a.get('action'))}")
 def power(action: Literal["shutdown", "restart", "sleep"]) -> str:
     """Fährt den PC herunter, startet neu oder schickt ihn in den Ruhezustand. Braucht Bestätigung.
 

@@ -200,6 +200,8 @@ body.chatting #hello,body.chatting #chips{display:none}
 .field{display:flex;gap:6px;margin-bottom:12px}
 .field input{flex:1;background:#03141e;border:1px solid var(--cdim);color:var(--text);padding:8px 10px;font:inherit;outline:0}
 .field button{padding:0 14px;border:1px solid var(--c);color:var(--c)}
+.sel{background:#03141e;border:1px solid var(--cdim);color:var(--text);padding:6px 8px;font:inherit}
+input[type=checkbox]{accent-color:var(--c);width:18px;height:18px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font:13px var(--mono);margin-bottom:14px}
 .kv b{color:var(--dim);font-weight:400}
 .pill{display:inline-block;font:11px var(--mono);border:1px solid var(--cfaint);padding:2px 8px;margin:2px;color:var(--c2)}
@@ -351,13 +353,102 @@ if (TOKEN && !ON_PC) {
 const H = TOKEN ? {"X-Vision-Token": TOKEN} : {};
 const api = (path, opt={}) => fetch(path, {...opt, headers:{...H, ...(opt.body && typeof opt.body==="string" ? {"Content-Type":"application/json"}:{}), ...(opt.headers||{})}});
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const hhmm = () => new Date().toLocaleTimeString("de-CH", {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+const hhmm = () => new Date().toLocaleTimeString(document.documentElement.lang === "en" ? "en-GB" : "de-CH", {hour:"2-digit", minute:"2-digit", second:"2-digit"});
 
 let conv = store.get("conv", null);
 let busy = false;
 let speakOn = store.get("speak", false);
 let images = [];
 let docs = [];   // hochgeladene Dateien: {id, name, size, state:"up"|"ok"|"err"}
+
+/* ============================================================ Sprache (Deutsch / English) */
+const LANG = document.documentElement.lang === "en" ? "en" : "de";
+const LOCALE = LANG === "en" ? "en-GB" : "de-CH";
+const EN = {
+  "+ NEUES GESPRÄCH": "+ NEW CHAT", "AKKU": "BATTERY", "LÄDT": "CHARGING", "ANBIETER": "PROVIDERS", "Aktivität": "Activity",
+  "Archiv": "Archive", "Diagnose": "Diagnostics", "GEDÄCHTNIS": "MEMORY", "Gedächtnis": "Memory", "KERN": "CORE",
+  "LAUFZEIT": "UPTIME", "MITSCHAUEN": "WATCHING", "Protokoll": "Log", "TERMINE": "REMINDERS", "Termine": "Reminders",
+  "WERKZEUGE": "TOOLS", "WETTER": "WEATHER", "System": "System", "Systeme online.": "Systems online.",
+  "ENTER SENDEN · SHIFT+ENTER NEUE ZEILE · AKTIONEN MIT FOLGEN WERDEN IMMER BESTÄTIGT":
+    "ENTER TO SEND · SHIFT+ENTER NEW LINE · ACTIONS WITH CONSEQUENCES ARE ALWAYS CONFIRMED",
+  "bereit": "ready", "ich höre zu": "listening", "analysiere": "analysing", "arbeite": "working", "spreche": "speaking",
+  "störung": "fault", "keine verbindung": "no connection", "übertrage": "transmitting", "erhöhe rechenleistung": "boosting compute",
+  "Noch keine Gespräche": "No conversations yet", "Neues Gespräch": "New chat", "Löschen": "Delete",
+  "✕ ABBRECHEN": "✕ CANCEL", "▸ FREIGEBEN": "▸ APPROVE", "[KOPIEREN]": "[COPY]", "[VORLESEN]": "[READ ALOUD]",
+  "kopieren": "copy", "DU //": "YOU //", "lädt …": "uploading …", "größer als 25 MB": "larger than 25 MB",
+  "Etwas, das Vision sich merken soll …": "Something Vision should remember …",
+  "Sag z. B. „Erinnere mich morgen um 8 ans Training“.": "Say e.g. “Remind me tomorrow at 8 about training”.",
+  "Keine offenen Erinnerungen.": "No open reminders.", "Version": "Version", "Stimme": "Voice", "Erkennung": "Recognition",
+  "lokal (Whisper)": "local (Whisper)", "KI-Anbieter (Reihenfolge = Priorität)": "AI providers (order = priority)",
+  "pausiert": "paused", "Handy": "Phone", "Vision aufs Handy holen": "Use Vision on your phone",
+  "Benachrichtigungen": "Notifications", "Desktop-Benachrichtigungen": "Desktop notifications", "aktiv": "active",
+  "erlauben": "allow", "Alle Aktionen mit Folgen, die Vision ausgeführt hat.": "All actions with consequences that Vision has carried out.",
+  "Noch nichts.": "Nothing yet.", "Moment": "One moment", "Datei wird noch hochgeladen …": "File is still uploading …",
+  "Zugriff verweigert": "Access denied", "Token fehlt. Öffne den Link aus dem Terminal.": "Token missing. Open the link shown in the terminal.",
+  "Bitte den QR-Code am PC neu scannen (Vision → Handy verbinden).": "Please scan the QR code on your PC again (Vision → Connect phone).",
+  "Spracherkennung": "Speech recognition", "Mikrofon": "Microphone", "Kein Zugriff aufs Mikrofon.": "No access to the microphone.",
+  "Dieser Browser kann keine Sprache erkennen. Installiere die Sprach-Extras oder nutze Chrome/Edge.":
+    "This browser can't recognise speech. Install the voice extras or use Chrome/Edge.",
+  "Freihändig": "Hands-free", "Freihändig an": "Hands-free on", "Sag „Vision, …“ – ich höre zu.": "Say “Vision, …” – I'm listening.",
+  "Dieser Browser unterstützt keine Dauer-Spracherkennung. Nutze Chrome/Edge oder 'vision --voice' (lokal).":
+    "This browser doesn't support continuous speech recognition. Use Chrome/Edge or 'vision --voice' (local).",
+  "Live-Modus": "Live mode", "Konnte nicht starten.": "Could not start.", "👁 Live-Modus an": "👁 Live mode on",
+  "WARTE AUF FREIGABE": "AWAITING APPROVAL", "STÖRUNG": "FAULT", "SYSTEMSTART ABGESCHLOSSEN": "SYSTEM START COMPLETE",
+  "ESKALATION → STARKES MODELL": "ESCALATION → STRONG MODEL", "LIVE-MODUS AUS": "LIVE MODE OFF",
+  "SPRACHBEFEHL BEANTWORTET": "VOICE COMMAND ANSWERED", "NUR LOKAL": "LOCAL ONLY",
+  "Antworten vorlesen": "Read answers aloud", "Bildschirm analysieren": "Analyse screen",
+  "Datei oder Bild anhängen (PDF, Word, Excel, Text, Code …) – oder einfach ins Fenster ziehen":
+    "Attach a file or image (PDF, Word, Excel, text, code …) – or just drag it into the window",
+  "FRAGE TIPPEN ODER 🎤 STRG+M …": "TYPE A QUESTION OR 🎤 CTRL+M …", "FRAGE TIPPEN ODER 🎤 DRÜCKEN …": "TYPE A QUESTION OR TAP 🎤 …",
+  "Freihändig: auf „Vision“ hören": "Hands-free: listen for “Vision”", "Gedächtnis & System": "Memory & system",
+  "Klicken zum Sprechen": "Click to speak", "Live-Modus: Vision schaut auf deinen Bildschirm mit": "Live mode: Vision watches your screen",
+  "Senden": "Send", "Sprechen": "Speak", "Einstellungen": "Settings", "Sprache": "Language",
+  "Reihenfolge der KI-Anbieter (Fallback)": "AI provider order (fallback)", "Zuerst lokal (Privat-Modus)": "Local first (private mode)",
+  "Lokales Ersatz-Modell (Ollama)": "Local fallback model (Ollama)", "SPEICHERN": "SAVE", "Gespeichert": "Saved",
+  "Automatisch (wie ich schreibe)": "Automatic (as I write)",
+};
+const EN_RX = [
+  [/^(\d+) Erinnerungen$/, "$1 memories"], [/^Werkzeuge \((\d+)\)$/, "Tools ($1)"], [/^(\d+) EINTR\.$/, "$1 ENTRIES"],
+  [/^(\d+) OFFEN$/, "$1 OPEN"], [/^(\d+) AKTIV$/, "$1 ACTIVE"], [/^EINGABE:/, "INPUT:"], [/^DATEI:/, "FILE:"], [/^KERN:/, "CORE:"],
+  [/^MODUL:/, "MODULE:"], [/^FEHLER:/, "ERROR:"], [/^STÖRUNG:/, "FAULT:"], [/^ERINNERUNG:/, "REMINDER:"],
+  [/^LIVE-MODUS AN · alle (\d+)s$/, "LIVE MODE ON · every $1s"], [/^LIVE-MODUS AUS: /, "LIVE MODE OFF: "],
+  [/^Ich schaue alle (\d+) Sekunden mit(?: – Fokus: (.*?))?\. Nach 60 Minuten schalte ich mich selbst ab\.$/,
+    (m, s, g) => `I'm watching every ${s} seconds${g ? " – focus: " + g : ""}. I'll switch off by myself after 60 minutes.`],
+  [/^schnell: /, "fast: "], [/klug: /, "smart: "], [/Bilder: /, "images: "],
+];
+const EN_SUB = [["Nicht in der Liste? Ollama kommt immer zuletzt als Reserve.", "Ollama always comes last as the reserve."],
+  ["automatisch gelernt", "learned automatically"], ["von dir", "added by you"], ["im Gespräch", "from chat"]];
+function T(s){
+  if (LANG !== "en" || !s) return s;
+  const k = s.trim();
+  if (EN[k]) return s.replace(k, EN[k]);
+  let r = s;
+  for (const [a, b] of EN_RX) r = r.replace(a, b);
+  for (const [a, b] of EN_SUB) if (r.includes(a)) r = r.split(a).join(b);
+  return r;
+}
+function translateNode(n){
+  if (n.nodeType === 3){
+    const p = n.parentElement;
+    if (!p || p.closest(".bubble, .nt, script, style")) return;
+    const v = T(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v;
+  } else if (n.nodeType === 1){
+    if (n.closest(".bubble, .nt")) return;
+    for (const a of ["title", "placeholder"]){
+      n.querySelectorAll?.(`[${a}]`).forEach(el => { if (!el.closest(".bubble, .nt")) { const v = T(el.getAttribute(a)); if (v !== el.getAttribute(a)) el.setAttribute(a, v); } });
+      if (n.hasAttribute?.(a)){ const v = T(n.getAttribute(a)); if (v !== n.getAttribute(a)) n.setAttribute(a, v); }
+    }
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let t;
+    while ((t = w.nextNode())) translateNode(t);
+  }
+}
+if (LANG === "en"){
+  translateNode(document.body);
+  new MutationObserver(ms => { for (const m of ms){
+    if (m.type === "characterData") translateNode(m.target);
+    else m.addedNodes.forEach(translateNode);
+  } }).observe(document.body, {childList: true, subtree: true, characterData: true});
+}
 
 /* ============================================================ Klang (leise UI-Signale) */
 const Sfx = (() => {
@@ -385,7 +476,7 @@ const Sfx = (() => {
 function md(src){
   const blocks = [];
   src = src.replace(/```(\w*)\n?([\s\S]*?)(```|$)/g, (_, lang, code) => {
-    blocks.push(`<pre><button class="copy">kopieren</button><code data-lang="${esc(lang)}">${esc(code.replace(/\n$/,""))}</code></pre>`);
+    blocks.push(`<pre><button class="copy">${T("kopieren")}</button><code data-lang="${esc(lang)}">${esc(code.replace(/\n$/,""))}</code></pre>`);
     return `\u0000${blocks.length-1}\u0000`;
   });
   const inline = t => esc(t)
@@ -423,7 +514,7 @@ function md(src){
 document.addEventListener("click", e => {
   if (e.target.classList?.contains("copy")){
     navigator.clipboard.writeText(e.target.nextElementSibling.textContent);
-    e.target.textContent = "✓"; setTimeout(() => e.target.textContent = "kopieren", 1200);
+    e.target.textContent = "✓"; setTimeout(() => e.target.textContent = T("kopieren"), 1200);
   }
 });
 
@@ -660,9 +751,9 @@ async function send(text, opts={}){
   b.body.classList.remove("cursor");
   if (awaiting){
     const ap = document.createElement("div"); ap.className = "approve";
-    ap.innerHTML = `<button class="yes">▸ FREIGEBEN</button><button class="no">✕ ABBRECHEN</button>`;
-    ap.querySelector(".yes").onclick = () => { ap.remove(); send("Ja"); };
-    ap.querySelector(".no").onclick = () => { ap.remove(); send("Nein"); };
+    ap.innerHTML = `<button class="yes">${T("▸ FREIGEBEN")}</button><button class="no">${T("✕ ABBRECHEN")}</button>`;
+    ap.querySelector(".yes").onclick = () => { ap.remove(); send(LANG === "en" ? "Yes" : "Ja"); };
+    ap.querySelector(".no").onclick = () => { ap.remove(); send(LANG === "en" ? "No" : "Nein"); };
     b.body.after(ap);
   }
   const secs = ((performance.now()-t0)/1000).toFixed(1);
@@ -784,7 +875,7 @@ setSpeak(speakOn);
 
 /* ============================================================ Sprache erkennen */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const lang = navigator.language || "de-DE";
+const lang = LANG === "en" ? (navigator.language?.startsWith("en") ? navigator.language : "en-US") : (navigator.language || "de-DE");
 let recording = false, rec = null, mediaRec = null;
 
 async function micOnce(){
@@ -852,7 +943,7 @@ $("#wakeToggle").onclick = () => wake.toggle();
 async function loadConvs(){
   const r = await api("/api/conversations"); if (!r.ok) return;
   const list = await r.json(); $("#convCount").textContent = String(list.length).padStart(2, "0");
-  $("#convs").innerHTML = list.map(c => `<div class="conv ${c.id===conv?"active":""}" data-id="${c.id}"><span>${esc(c.title || "Neues Gespräch")}</span><button class="del" title="Löschen">✕</button></div>`).join("") || `<div class="conv" style="cursor:default">Noch keine Gespräche</div>`;
+  $("#convs").innerHTML = list.map(c => `<div class="conv ${c.id===conv?"active":""}" data-id="${c.id}"><span class="${c.title ? "nt" : ""}">${esc(c.title || "Neues Gespräch")}</span><button class="del" title="Löschen">✕</button></div>`).join("") || `<div class="conv" style="cursor:default">Noch keine Gespräche</div>`;
   $("#convs").querySelectorAll(".conv[data-id]").forEach(el => {
     el.onclick = e => { if (e.target.classList.contains("del")){ e.stopPropagation(); delConv(el.dataset.id); } else openConv(el.dataset.id); };
   });
@@ -879,24 +970,34 @@ $("#closeDrawer").onclick = () => $("#drawer").classList.remove("open");
 document.querySelectorAll(".tabs button[data-tab]").forEach(b => b.onclick = () => {
   tab = b.dataset.tab; document.querySelectorAll(".tabs button[data-tab]").forEach(x => x.classList.toggle("on", x===b)); renderTab();
 });
-const fmt = ts => new Date(ts*1000).toLocaleString("de-CH", {weekday:"short", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
+const fmt = ts => new Date(ts*1000).toLocaleString(LOCALE, {weekday:"short", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
 async function renderTab(){
   const body = $("#drawerBody");
   if (tab === "memory"){
     const list = await (await api("/api/memory")).json();
     body.innerHTML = `<div class="field"><input id="memIn" placeholder="Etwas, das Vision sich merken soll …"><button id="memAdd">+</button></div>
-      <h4>${list.length} Erinnerungen</h4>` + list.map(m => `<div class="item"><span>${esc(m.text)}<small>${m.kind === "auto" ? "automatisch gelernt" : m.kind === "manual" ? "von dir" : "im Gespräch"} · ${fmt(m.created)}</small></span><button data-id="${m.id}">✕</button></div>`).join("");
+      <h4>${list.length} Erinnerungen</h4>` + list.map(m => `<div class="item"><span><span class="nt">${esc(m.text)}</span><small>${m.kind === "auto" ? "automatisch gelernt" : m.kind === "manual" ? "von dir" : "im Gespräch"} · ${fmt(m.created)}</small></span><button data-id="${m.id}">✕</button></div>`).join("");
     $("#memAdd").onclick = async () => { const v = $("#memIn").value.trim(); if (!v) return; await api("/api/memory", {method:"POST", body: JSON.stringify({text:v})}); renderTab(); };
     $("#memIn").onkeydown = e => { if (e.key === "Enter") $("#memAdd").click(); };
     body.querySelectorAll(".item button").forEach(b => b.onclick = async () => { await api(`/api/memory/${b.dataset.id}`, {method:"DELETE"}); renderTab(); });
   } else if (tab === "reminders"){
     const list = await (await api("/api/reminders")).json();
     body.innerHTML = `<p style="color:var(--dim);font-size:13px">Sag z. B. „Erinnere mich morgen um 8 ans Training“.</p>` +
-      (list.map(r => `<div class="item"><span>${esc(r.text)}<small>${fmt(r.due)}${r.repeat ? " · "+esc(r.repeat) : ""}</small></span><button data-id="${r.id}">✕</button></div>`).join("") || "<p>Keine offenen Erinnerungen.</p>");
+      (list.map(r => `<div class="item"><span><span class="nt">${esc(r.text)}</span><small>${fmt(r.due)}${r.repeat ? " · "+esc(r.repeat) : ""}</small></span><button data-id="${r.id}">✕</button></div>`).join("") || "<p>Keine offenen Erinnerungen.</p>");
     body.querySelectorAll(".item button").forEach(b => b.onclick = async () => { await api(`/api/reminders/${b.dataset.id}`, {method:"DELETE"}); renderTab(); });
   } else if (tab === "status"){
     const s = await (await api("/api/status")).json();
-    body.innerHTML = `<div class="kv"><b>Version</b><span>${esc(s.version)}</span>
+    const cfg = await (await api("/api/settings")).json();
+    body.innerHTML = `<h4>Einstellungen</h4>
+      <label class="sw">Sprache <select id="setLang" class="sel">
+        <option value="de">Deutsch</option><option value="en">English</option><option value="auto">Automatisch (wie ich schreibe)</option></select></label>
+      <div style="font-size:14px;margin:8px 0 4px">Reihenfolge der KI-Anbieter (Fallback)</div>
+      <div class="field"><input id="setOrder" placeholder="nvidia,groq,gemini" value="${esc(cfg.provider_order || cfg.available.join(","))}"></div>
+      <div style="font:11px var(--mono);color:var(--dim);margin:-6px 0 8px">${esc(cfg.available.join(" · ") || "–")} · Nicht in der Liste? Ollama kommt immer zuletzt als Reserve.</div>
+      <label class="sw">Zuerst lokal (Privat-Modus) <input type="checkbox" id="setLocal" ${cfg.prefer_local ? "checked" : ""}></label>
+      <div style="font-size:14px;margin:4px 0">Lokales Ersatz-Modell (Ollama)</div>
+      <div class="field"><input id="setOllama" value="${esc(cfg.ollama_model)}"><button id="setSave">SPEICHERN</button></div>
+      <div class="kv"><b>Version</b><span>${esc(s.version)}</span>
       <b>Stimme</b><span>${s.speech.server_tts ? "Neural (Server)" : "Browser"}</span>
       <b>Erkennung</b><span>${s.speech.server_stt ? "lokal (Whisper)" : "Browser"}</span></div>
       <h4>KI-Anbieter (Reihenfolge = Priorität)</h4>` +
@@ -904,6 +1005,15 @@ async function renderTab(){
       `<h4>Werkzeuge (${s.tools.length})</h4>` + s.tools.map(t => `<span class="pill ${t.risky?"r":""}" title="${t.risky?"fragt vorher nach":""}">${esc(t.name)}</span>`).join("") +
       (IS_LOCAL ? `<h4>Handy</h4><label class="sw">Vision aufs Handy holen <a class="pill" href="/pair" target="_blank">QR-Code</a></label>` : "") +
       `<h4>Benachrichtigungen</h4><label class="sw">Desktop-Benachrichtigungen <button class="pill" id="notif">${window.Notification?.permission === "granted" ? "aktiv" : "erlauben"}</button></label>`;
+    $("#setLang").value = cfg.language || "auto";
+    $("#setSave").onclick = async () => {
+      const newLang = $("#setLang").value;
+      await api("/api/settings", {method:"POST", body: JSON.stringify({language: newLang, provider_order: $("#setOrder").value,
+        prefer_local: $("#setLocal").checked, ollama_model: $("#setOllama").value})});
+      toast(T("Gespeichert"), "");
+      if ((newLang === "en") !== (LANG === "en")) setTimeout(() => location.reload(), 500); else renderTab();
+    };
+    $("#setLang").onchange = () => $("#setSave").click();
     $("#notif").onclick = async () => { if (window.Notification) await Notification.requestPermission(); renderTab(); };
   } else {
     const list = await (await api("/api/actions")).json();
@@ -951,7 +1061,9 @@ function setLive(on, goal){
 }
 $("#liveToggle").onclick = async () => {
   if (liveOn){ await api("/api/live", {method:"POST", body: JSON.stringify({on:false})}); setLive(false); act("LIVE-MODUS AUS", "o"); return; }
-  const goal = prompt("👁 Live-Modus – Vision schaut alle paar Sekunden auf deinen Bildschirm und meldet sich, wenn ihm etwas auffällt.\n\nWorauf soll Vision achten? (leer lassen = allgemein)\nz. B. „Fehler in meinem Code“, „Schach: bessere Züge“, „verdächtige Mails“", "");
+  const goal = prompt(LANG === "en"
+    ? "👁 Live mode – Vision looks at your screen every few seconds and speaks up when it notices something.\n\nWhat should Vision watch for? (leave empty = general)\ne.g. “bugs in my code”, “chess: better moves”, “suspicious e-mails”"
+    : "👁 Live-Modus – Vision schaut alle paar Sekunden auf deinen Bildschirm und meldet sich, wenn ihm etwas auffällt.\n\nWorauf soll Vision achten? (leer lassen = allgemein)\nz. B. „Fehler in meinem Code“, „Schach: bessere Züge“, „verdächtige Mails“", "");
   if (goal === null) return;
   const r = await api("/api/live", {method:"POST", body: JSON.stringify({on:true, goal})});
   if (!r.ok){ toast("Live-Modus", (await r.json().catch(()=>({}))).detail || "Konnte nicht starten."); return; }
@@ -961,11 +1073,12 @@ $("#liveToggle").onclick = async () => {
 (async () => { try { const st = await (await api("/api/live")).json(); if (st.on) setLive(true, st.goal); } catch {} })();
 
 /* ============================================================ Uhr & Telemetrie */
-const DAYS = ["SONNTAG","MONTAG","DIENSTAG","MITTWOCH","DONNERSTAG","FREITAG","SAMSTAG"];
+const DAYS = LANG === "en" ? ["SUNDAY","MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY"]
+                            : ["SONNTAG","MONTAG","DIENSTAG","MITTWOCH","DONNERSTAG","FREITAG","SAMSTAG"];
 function tickClock(){
   const d = new Date();
-  $("#clockT").textContent = d.toLocaleTimeString("de-CH", {hour:"2-digit", minute:"2-digit", second:"2-digit"});
-  $("#clockD").textContent = `${DAYS[d.getDay()]} · ${d.toLocaleDateString("de-CH", {day:"2-digit", month:"2-digit", year:"numeric"})}`;
+  $("#clockT").textContent = d.toLocaleTimeString(LOCALE, {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+  $("#clockD").textContent = `${DAYS[d.getDay()]} · ${d.toLocaleDateString(LOCALE, {day:"2-digit", month:"2-digit", year:"numeric"})}`;
 }
 setInterval(tickClock, 1000); tickClock();
 function gauge(id, v, warn=80){
@@ -999,15 +1112,16 @@ async function boot(status){
   if (!first){ el.classList.add("gone"); return; }
   let skip = false; el.onclick = () => { skip = true; };
   const cloud = status ? status.providers.filter(p => !p.local).length : 0;
+  const E = LANG === "en";
   const lines = [
     ["VISION OS  v" + (status?.version || "1.0"), ""],
-    ["> INITIALISIERE NEURONALES NETZ ", "ONLINE"],
-    ["> KI-KERNE ", cloud ? `${cloud} CLOUD + LOKAL` : "LOKAL"],
-    ["> WERKZEUGMODULE ", `${status?.tools?.length ?? 0} GELADEN`],
-    ["> GEDÄCHTNISMATRIX ", "SYNCHRON"],
-    ["> SPRACHMODUL ", status?.speech?.server_tts ? "NEURAL" : "BEREIT"],
-    ["> SICHERHEITSPROTOKOLLE ", "AKTIV"],
-    ["", ""], ["ALLE SYSTEME ONLINE.", ""],
+    [E ? "> INITIALISING NEURAL NETWORK " : "> INITIALISIERE NEURONALES NETZ ", "ONLINE"],
+    [E ? "> AI CORES " : "> KI-KERNE ", cloud ? `${cloud} CLOUD + ${E ? "LOCAL" : "LOKAL"}` : (E ? "LOCAL" : "LOKAL")],
+    [E ? "> TOOL MODULES " : "> WERKZEUGMODULE ", `${status?.tools?.length ?? 0} ${E ? "LOADED" : "GELADEN"}`],
+    [E ? "> MEMORY MATRIX " : "> GEDÄCHTNISMATRIX ", E ? "SYNCED" : "SYNCHRON"],
+    [E ? "> VOICE MODULE " : "> SPRACHMODUL ", status?.speech?.server_tts ? "NEURAL" : (E ? "READY" : "BEREIT")],
+    [E ? "> SECURITY PROTOCOLS " : "> SICHERHEITSPROTOKOLLE ", E ? "ACTIVE" : "AKTIV"],
+    ["", ""], [E ? "ALL SYSTEMS ONLINE." : "ALLE SYSTEME ONLINE.", ""],
   ];
   Sfx.boot();
   let html = "";
@@ -1030,7 +1144,8 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || IS_LOCAL)
 }
 
 /* ============================================================ Start */
-const SUGGEST = ["Wie wird das Wetter morgen?", "Was gibt es Neues in der Tech-Welt?", "Erinnere mich in 20 Minuten an den Tee",
+const SUGGEST = LANG === "en" ? ["What's the weather tomorrow?", "What's new in tech?", "Remind me about the tea in 20 minutes",
+  "Analyse my screen", "Watch my screen and look for bugs in my code", "What do you know about me?"] : ["Wie wird das Wetter morgen?", "Was gibt es Neues in der Tech-Welt?", "Erinnere mich in 20 Minuten an den Tee",
   "Analysiere meinen Bildschirm", "Schau mit und achte auf Fehler in meinem Code", "Was weißt du über mich?"];
 $("#chips").innerHTML = SUGGEST.map(s => `<button class="chip">${esc(s)}</button>`).join("");
 $("#chips").querySelectorAll(".chip").forEach(c => c.onclick = () => send(c.textContent));
@@ -1050,7 +1165,8 @@ $("#toggleSide").onclick = () => $("#side").classList.toggle("show");
     $("#roModel").textContent = (cloud[0] || "lokal").toUpperCase();
     $("#sModel").textContent = s.providers[0]?.fast || "--";
     const h = new Date().getHours();
-    $("#hello").textContent = (h < 11 ? "Guten Morgen" : h < 18 ? "Guten Tag" : "Guten Abend") + ". Alle Systeme online.";
+    $("#hello").textContent = LANG === "en" ? (h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening") + ". All systems online."
+                                            : (h < 11 ? "Guten Morgen" : h < 18 ? "Guten Tag" : "Guten Abend") + ". Alle Systeme online.";
     act("SYSTEMSTART ABGESCHLOSSEN", "o");
   }
   loadTelemetry(); await loadConvs();

@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from ..config import settings
+from ..i18n import L
 from . import tool
 
 
@@ -61,7 +62,7 @@ def _open(path: Path) -> None:
         pass
 
 
-@tool(summary=lambda a: f"Word-Dokument erstellen: {a.get('title')}")
+@tool(summary=lambda a: f"{L('Word-Dokument erstellen', 'Create Word document')}: {a.get('title')}")
 def create_word_document(title: str, content: str, file_name: str = "", open_after: bool = True,
                          letter: bool = False) -> str:
     """Erstellt ein formatiertes Word-Dokument (.docx) – z. B. Brief, Bewerbung, Bericht, Protokoll, Einladung.

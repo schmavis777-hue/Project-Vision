@@ -330,10 +330,8 @@ async def stream_chat(
             if emitted:
                 raise LLMError(f"Verbindung zu {provider.name} abgebrochen") from exc
             continue
-    raise LLMError(
-        "Kein KI-Modell erreichbar. Trage einen kostenlosen API-Key ein "
-        "(vision setup) oder starte Ollama."
-    )
+    from .i18n import t
+    raise LLMError(t("no_model"))
 
 
 def _strip_think(piece: str, in_think: bool) -> tuple[str, bool]:

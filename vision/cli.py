@@ -34,6 +34,11 @@ if sys.platform == "win32" and sys.stdout is not None:
         pass
 
 
+def _L(de: str, en: str) -> str:  # noqa: N802
+    from .i18n import lang
+    return en if lang() == "en" else de
+
+
 def c(text: str, color: str) -> str:
     return f"{C[color]}{text}{C['end']}"
 
@@ -56,16 +61,17 @@ def cmd_serve(args: argparse.Namespace) -> None:
 
     print(c(BANNER, "cyan"))
     cloud = [p.name for p in providers() if not p.local]
-    print(f"   v{__version__}  ·  KI: {', '.join(cloud) or c('nur lokal (Ollama)', 'yellow')}")
+    print(f"   v{__version__}  ·  {_L('KI', 'AI')}: {', '.join(cloud) or c(_L('nur lokal (Ollama)', 'local only (Ollama)'), 'yellow')}")
     if not cloud:
-        print(c("   Tipp: 'vision setup' für einen kostenlosen Cloud-Key (Groq/Gemini) – viel schneller.", "dim"))
+        print(c("   " + _L("Tipp: 'vision setup' für einen kostenlosen Cloud-Key (NVIDIA/Groq/Gemini) – viel schneller.",
+                          "Tip: run 'vision setup' to add a free cloud key (NVIDIA/Groq/Gemini) – much faster."), "dim"))
     url = f"http://{'localhost' if settings.host in {'127.0.0.1', '0.0.0.0'} else settings.host}:{settings.port}/"
     if settings.access_token:
         url += f"?token={settings.access_token}"
     print(f"   HUD: {c(url, 'bold')}")
     from . import phone
     if phone.enabled():
-        print(f"   Handy: {c(phone.pair_url(), 'bold')}   (QR-Code: http://localhost:{settings.port}/pair)")
+        print(f"   {_L('Handy', 'Phone')}: {c(phone.pair_url(), 'bold')}   (QR: http://localhost:{settings.port}/pair)")
     print()
 
     if not args.no_browser:
@@ -85,7 +91,7 @@ def cmd_serve(args: argparse.Namespace) -> None:
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print("\nTschüss! 👋")
+        print("\n" + _L("Tschüss! 👋", "Bye! 👋"))
 
 
 # ------------------------------------------------------------------------------ chat
@@ -166,12 +172,16 @@ def cmd_ask(args: argparse.Namespace) -> None:
 
 # ------------------------------------------------------------------------------ setup
 PROVIDERS_HELP = [
-    ("GROQ_API_KEY", "Groq – extrem schnell, kostenlos", "https://console.groq.com/keys"),
-    ("GEMINI_API_KEY", "Google Gemini – kostenlos, sehr klug, kann Bilder sehen", "https://aistudio.google.com/apikey"),
-    ("OPENROUTER_API_KEY", "OpenRouter – viele kostenlose ':free'-Modelle", "https://openrouter.ai/keys"),
-    ("NVIDIA_API_KEY", "NVIDIA NIM – kostenlos, Nemotron 3.5 Lightning (wie in OpenUltron)", "https://build.nvidia.com"),
-    ("ANTHROPIC_API_KEY", "Anthropic Claude – beste Qualität (kostenpflichtig)", "https://console.anthropic.com"),
-    ("OPENAI_API_KEY", "OpenAI (kostenpflichtig)", "https://platform.openai.com/api-keys"),
+    ("NVIDIA_API_KEY", ("NVIDIA NIM – kostenlos, Nemotron 3.5 Lightning (wie in OpenUltron)",
+                        "NVIDIA NIM – free, Nemotron 3.5 Lightning (as in OpenUltron)"), "https://build.nvidia.com"),
+    ("GROQ_API_KEY", ("Groq – extrem schnell, kostenlos", "Groq – extremely fast, free"), "https://console.groq.com/keys"),
+    ("GEMINI_API_KEY", ("Google Gemini – kostenlos, sehr klug, kann Bilder sehen",
+                        "Google Gemini – free, very smart, understands images"), "https://aistudio.google.com/apikey"),
+    ("OPENROUTER_API_KEY", ("OpenRouter – viele kostenlose ':free'-Modelle", "OpenRouter – many free ':free' models"),
+     "https://openrouter.ai/keys"),
+    ("ANTHROPIC_API_KEY", ("Anthropic Claude – beste Qualität (kostenpflichtig)", "Anthropic Claude – best quality (paid)"),
+     "https://console.anthropic.com"),
+    ("OPENAI_API_KEY", ("OpenAI (kostenpflichtig)", "OpenAI (paid)"), "https://platform.openai.com/api-keys"),
 ]
 
 
@@ -190,7 +200,19 @@ def cmd_setup(args: argparse.Namespace) -> None:
     HOME.mkdir(parents=True, exist_ok=True)
     env = _read_env(ENV_FILE)
     print(c(BANNER, "cyan"))
-    print(c("\n  Einrichtung – Enter übernimmt den Wert in [Klammern].\n", "bold"))
+
+    lang_in = input(f"\n  Sprache / Language – de, en, auto [{env.get('VISION_LANGUAGE', 'de')}]: ").strip().lower()
+    if lang_in in {"de", "en", "auto", "deutsch", "english", "englisch"}:
+        env["VISION_LANGUAGE"] = {"deutsch": "de", "english": "en", "englisch": "en"}.get(lang_in, lang_in)
+    env.setdefault("VISION_LANGUAGE", "de")
+    en = env["VISION_LANGUAGE"] == "en"
+
+    def L(de: str, en_text: str) -> str:  # noqa: N802
+        return en_text if en else de
+
+    yes = {"", "j", "ja", "y", "yes"}
+    print(c("\n  " + L("Einrichtung – Enter übernimmt den Wert in [Klammern].",
+                        "Setup – press Enter to keep the value in [brackets].") + "\n", "bold"))
 
     def ask_val(key: str, prompt: str, secret: bool = False) -> None:
         cur = env.get(key, "")
@@ -199,62 +221,80 @@ def cmd_setup(args: argparse.Namespace) -> None:
         if val:
             env[key] = val
 
-    ask_val("VISION_USER_NAME", "Wie heißt du?")
-    ask_val("VISION_HOME_CITY", "Deine Stadt (fürs Wetter)")
-    print(c("\n  KI-Anbieter – mindestens einen eintragen (kostenlos reicht völlig).", "bold"))
-    print(c("  Empfehlung: Groq (Tempo) + Gemini (Intelligenz & Bilder). Mehr Keys = mehr Ausfallsicherheit.\n", "dim"))
+    ask_val("VISION_USER_NAME", L("Wie heißt du?", "What's your name?"))
+    ask_val("VISION_HOME_CITY", L("Deine Stadt (fürs Wetter)", "Your city (for the weather)"))
+    print(c("\n  " + L("KI-Anbieter – mindestens einen eintragen (kostenlos reicht völlig).",
+                        "AI providers – add at least one (the free tiers are plenty)."), "bold"))
+    print(c("  " + L("Empfehlung: NVIDIA oder Groq (Tempo) + Gemini (Intelligenz & Bilder). Mehr Keys = mehr Ausfallsicherheit.",
+                     "Recommended: NVIDIA or Groq (speed) + Gemini (smarts & images). More keys = more reliability.")
+            + "\n", "dim"))
     for key, label, url in PROVIDERS_HELP:
-        print(f"  {c(label, 'cyan')}\n  {c(url, 'dim')}")
+        print(f"  {c(L(*label), 'cyan')}\n  {c(url, 'dim')}")
         ask_val(key, key, secret=True)
     found = [k for k, _, _ in PROVIDERS_HELP if env.get(k)]
     if len(found) > 1:
         names = ",".join(k.split("_")[0].lower() for k in found)
-        print(c(f"\n  Reihenfolge der Anbieter (zuerst gefragt → zuletzt). Vorschlag: {names}", "dim"))
-        ask_val("VISION_PROVIDER_ORDER", "Reihenfolge, durch Komma getrennt (leer = Standard)")
-    print(c("\n  OmniRoute (optional, falls du es schon aus OpenUltron nutzt)", "bold"))
-    ask_val("OMNIROUTE_URL", "OmniRoute-Adresse, z. B. http://127.0.0.1:20128 (leer = nicht nutzen)")
+        print(c("\n  " + L(f"Reihenfolge der Anbieter (zuerst gefragt → zuletzt). Vorschlag: {names}",
+                            f"Provider order (asked first → last). Suggestion: {names}"), "dim"))
+        ask_val("VISION_PROVIDER_ORDER", L("Reihenfolge, durch Komma getrennt (leer = Standard)",
+                                           "Order, comma-separated (empty = default)"))
+    print(c("\n  " + L("OmniRoute (optional, falls du es schon aus OpenUltron nutzt)",
+                        "OmniRoute (optional, if you already use it from OpenUltron)"), "bold"))
+    ask_val("OMNIROUTE_URL", L("OmniRoute-Adresse, z. B. http://127.0.0.1:20128 (leer = nicht nutzen)",
+                               "OmniRoute address, e.g. http://127.0.0.1:20128 (empty = don't use)"))
     if env.get("OMNIROUTE_URL"):
-        ask_val("OMNIROUTE_MODEL", "Modell/Combo: 'auto' (ohne Keys) oder z. B. ultron-free")
-    print(c("\n  Lokale KI (Fallback ohne Internet)", "bold"))
-    print(c("  Installiere Ollama (ollama.com) und lade ein Modell: ollama pull qwen3:4b", "dim"))
-    ask_val("VISION_OLLAMA_MODEL", "Lokales Modell")
-    print(c("\n  Handy", "bold"))
-    v = input("  Vision auch aufs Handy holen (gleiches WLAN, per QR-Code)? [j/N]: ").strip().lower()
-    if v in {"j", "ja", "y", "yes"}:
+        ask_val("OMNIROUTE_MODEL", L("Modell/Combo: 'auto' (ohne Keys) oder z. B. ultron-free",
+                                     "Model/combo: 'auto' (no keys needed) or e.g. ultron-free"))
+    print(c("\n  " + L("Lokale KI (Fallback ohne Internet)", "Local AI (fallback without internet)"), "bold"))
+    print(c("  " + L("Installiere Ollama (ollama.com) und lade ein Modell: ollama pull qwen3:4b",
+                     "Install Ollama (ollama.com) and pull a model: ollama pull qwen3:4b"), "dim"))
+    ask_val("VISION_OLLAMA_MODEL", L("Lokales Modell", "Local model"))
+    print(c("\n  " + L("Handy", "Phone"), "bold"))
+    v = input("  " + L("Vision auch aufs Handy holen (gleiches WLAN, per QR-Code)? [j/N]: ",
+                       "Use Vision on your phone too (same Wi-Fi, via QR code)? [y/N]: ")).strip().lower()
+    if v in yes - {""}:
         env["VISION_PHONE"] = "1"
-    print(c("\n  Optional", "bold"))
-    ask_val("TELEGRAM_BOT_TOKEN", "Telegram-Bot-Token (von @BotFather)", secret=True)
-    print(c("  E-Mail: Gmail, Outlook/Hotmail, GMX, web.de, Bluewin, iCloud, Yahoo, T-Online … werden erkannt.", "dim"))
-    print(c("  Nutze ein App-Passwort (Gmail/Outlook/iCloud: in den Kontoeinstellungen unter Sicherheit).", "dim"))
-    ask_val("EMAIL_ADDRESS", "E-Mail-Adresse (für Mails lesen/senden)")
+    print(c("\n  " + L("Optional", "Optional"), "bold"))
+    ask_val("TELEGRAM_BOT_TOKEN", L("Telegram-Bot-Token (von @BotFather)", "Telegram bot token (from @BotFather)"), secret=True)
+    print(c("  " + L("E-Mail: Gmail, Outlook/Hotmail, GMX, web.de, Bluewin, iCloud, Yahoo, T-Online … werden erkannt.",
+                     "E-mail: Gmail, Outlook/Hotmail, GMX, iCloud, Yahoo and more are detected automatically."), "dim"))
+    print(c("  " + L("Nutze ein App-Passwort (Gmail/Outlook/iCloud: in den Kontoeinstellungen unter Sicherheit).",
+                     "Use an app password (Gmail/Outlook/iCloud: account settings → security)."), "dim"))
+    ask_val("EMAIL_ADDRESS", L("E-Mail-Adresse (für Mails lesen/senden)", "E-mail address (to read/send mail)"))
     if env.get("EMAIL_ADDRESS"):
-        ask_val("EMAIL_PASSWORD", "App-Passwort der E-Mail", secret=True)
-    print(c("  Kalender lesen: geheime iCal-Adresse (Google: Kalender-Einstellungen → „Privatadresse im iCal-Format“;", "dim"))
-    print(c("  Outlook: Einstellungen → Kalender → Freigegebene Kalender → Kalender veröffentlichen → ICS-Link)", "dim"))
-    ask_val("GOOGLE_CALENDAR_ICS", "iCal-Adresse deines Kalenders", secret=True)
+        ask_val("EMAIL_PASSWORD", L("App-Passwort der E-Mail", "E-mail app password"), secret=True)
+    print(c("  " + L("Kalender lesen: geheime iCal-Adresse (Google: Kalender-Einstellungen → „Privatadresse im iCal-Format“;",
+                     "Read your calendar: secret iCal address (Google: calendar settings → “Secret address in iCal format”;"), "dim"))
+    print(c("  " + L("Outlook: Einstellungen → Kalender → Freigegebene Kalender → Kalender veröffentlichen → ICS-Link)",
+                     "Outlook: Settings → Calendar → Shared calendars → Publish a calendar → ICS link)"), "dim"))
+    ask_val("GOOGLE_CALENDAR_ICS", L("iCal-Adresse deines Kalenders", "Your calendar's iCal address"), secret=True)
 
-    lines = ["# Vision – Konfiguration (wird nie ins Internet geschickt)"]
+    lines = ["# Vision – " + L("Konfiguration (wird nie ins Internet geschickt)", "configuration (never sent anywhere)")]
     lines += [f"{k}={v}" for k, v in env.items() if v]
     ENV_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     try:
         ENV_FILE.chmod(0o600)
     except OSError:
         pass
-    print(c(f"\n  ✓ Gespeichert in {ENV_FILE}", "green"))
+    print(c("\n  ✓ " + L("Gespeichert in", "Saved to") + f" {ENV_FILE}", "green"))
     if env.get("VISION_PHONE") == "1":
-        from . import phone
         import os as _os
+
+        from . import phone
         _os.environ["VISION_PHONE"] = "1"
         phone.ensure_token()
-        print(c("  📱 Handy: Nach dem Start im HUD → System → Handy den QR-Code scannen (oder: vision phone).", "green"))
+        print(c("  📱 " + L("Handy: Nach dem Start Rechtsklick auf die Kugel → Handy verbinden (oder: vision phone).",
+                           "Phone: after starting, right-click the orb → Connect phone (or: vision phone)."), "green"))
     try:
         from . import autostart
-        if input("\n  Soll Vision mit dem PC starten (Widget + Tray)? [J/n]: ").strip().lower() in {"", "j", "ja", "y", "yes"}:
+        if input("\n  " + L("Soll Vision mit dem PC starten (Widget + Tray)? [J/n]: ",
+                            "Start Vision with your PC (widget + tray)? [Y/n]: ")).strip().lower() in yes:
             autostart.set_enabled(True)
-            print(c("  ✓ Autostart aktiv", "green"))
+            print(c("  ✓ " + L("Autostart aktiv", "Autostart enabled"), "green"))
     except Exception as exc:  # noqa: BLE001
-        print(c(f"  Autostart nicht möglich: {exc}", "yellow"))
-    print("  Starte jetzt mit:  " + c("vision", "bold") + "   (oder 'vision doctor' zum Prüfen)\n")
+        print(c("  " + L("Autostart nicht möglich", "Autostart not possible") + f": {exc}", "yellow"))
+    print("  " + L("Starte jetzt mit:", "Start now with:") + "  " + c("vision desktop", "bold") + "   "
+          + L("(oder 'vision doctor' zum Prüfen)", "(or 'vision doctor' to check)") + "\n")
 
 
 # ------------------------------------------------------------------------------ doctor
@@ -263,8 +303,9 @@ def cmd_doctor(args: argparse.Namespace) -> None:
     from .config import ENV_FILE, settings
 
     print(c("\n  Vision Doctor\n", "bold"))
-    print(f"  Konfiguration: {ENV_FILE} {'✓' if ENV_FILE.exists() else c('(fehlt – vision setup)', 'yellow')}")
-    print(f"  Daten:         {settings.db_path}")
+    print(f"  {_L('Konfiguration', 'Configuration')}: {ENV_FILE} {'✓' if ENV_FILE.exists() else c(_L('(fehlt – vision setup)', '(missing – run vision setup)'), 'yellow')}")
+    print(f"  {_L('Daten', 'Data')}:         {settings.db_path}")
+    print(f"  {_L('Sprache', 'Language')}:       {settings.language}")
 
     async def ping() -> None:
         for p in llm.providers():
@@ -282,19 +323,19 @@ def cmd_doctor(args: argparse.Namespace) -> None:
                 else:
                     print(f"  {c('✗', 'red')} {p.name:<11} {p.fast:<45} HTTP {r.status_code}: {r.text[:80]}")
             except Exception as exc:  # noqa: BLE001
-                note = "  (Ollama nicht gestartet?)" if p.local else ""
+                note = _L("  (Ollama nicht gestartet?)", "  (Ollama not running?)") if p.local else ""
                 print(f"  {c('✗', 'red')} {p.name:<11} {type(exc).__name__}{note}")
 
-    print(c("\n  KI-Anbieter", "bold"))
+    print(c("\n  " + _L("KI-Anbieter (Reihenfolge = Fallback)", "AI providers (order = fallback)"), "bold"))
     asyncio.run(ping())
     caps = speech.capabilities()
-    print(c("\n  Sprache", "bold"))
-    print(f"  Server-Stimme (edge-tts): {'✓' if caps['server_tts'] else '– (Browser-Stimme wird genutzt)'}")
-    print(f"  Lokale Erkennung (whisper): {'✓' if caps['server_stt'] else '– (Browser-Erkennung wird genutzt)'}")
+    print(c("\n  " + _L("Sprache", "Voice"), "bold"))
+    print(f"  {_L('Server-Stimme', 'Server voice')} (edge-tts): {'✓' if caps['server_tts'] else _L('– (Browser-Stimme wird genutzt)', '– (browser voice is used)')}")
+    print(f"  {_L('Lokale Erkennung', 'Local recognition')} (whisper): {'✓' if caps['server_stt'] else _L('– (Browser-Erkennung wird genutzt)', '– (browser recognition is used)')}")
     active = tools.active_tools()
-    print(c(f"\n  Werkzeuge ({len(active)})", "bold"))
+    print(c(f"\n  {_L('Werkzeuge', 'Tools')} ({len(active)})", "bold"))
     print("  " + ", ".join(t.name + ("*" if t.risky else "") for t in active))
-    print(c("  * = fragt vor Ausführung nach Bestätigung\n", "dim"))
+    print(c("  " + _L("* = fragt vor Ausführung nach Bestätigung", "* = asks for confirmation before running") + "\n", "dim"))
 
 
 # ------------------------------------------------------------------------------ main

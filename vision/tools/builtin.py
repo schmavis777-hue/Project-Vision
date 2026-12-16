@@ -15,6 +15,7 @@ from typing import Literal
 
 from ..config import settings
 from ..memory import store
+from ..i18n import L
 from . import tool
 
 
@@ -128,7 +129,7 @@ def _parse_when(when: str) -> float:
     raise ValueError(f"Zeitangabe nicht verstanden: {when}")
 
 
-@tool(summary=lambda a: f"Erinnerung: {a.get('text')}")
+@tool(summary=lambda a: f"{L('Erinnerung', 'Reminder')}: {a.get('text')}")
 def set_reminder(text: str, when: str = "", in_minutes: float = 0,
                  repeat: Literal["", "daily", "weekdays", "weekly"] = "") -> str:
     """Stellt eine Erinnerung oder einen Timer. Vision meldet sich zur Zeit per Sprache/HUD/Telegram.
@@ -261,7 +262,7 @@ def read_file(path: str, max_chars: int = 12000) -> str:
 
 
 @tool(risky=True, enabled=lambda: settings.allow_file_write,
-      summary=lambda a: f"Datei schreiben: {a.get('path')} ({len(a.get('content', ''))} Zeichen)")
+      summary=lambda a: f"{L('Datei schreiben', 'Write file')}: {a.get('path')} ({len(a.get('content', ''))} {L('Zeichen', 'characters')})")
 def write_file(path: str, content: str, append: bool = False) -> str:
     """Schreibt oder ergänzt eine Textdatei in einem freigegebenen Ordner. Braucht die Bestätigung des Nutzers.
 
@@ -278,7 +279,7 @@ def write_file(path: str, content: str, append: bool = False) -> str:
 
 
 @tool(risky=True, enabled=lambda: settings.allow_shell,
-      summary=lambda a: f"Python ausführen:\n{a.get('code', '')[:400]}")
+      summary=lambda a: f"{L('Python ausführen', 'Run Python')}:\n{a.get('code', '')[:400]}")
 def run_python(code: str) -> str:
     """Führt Python-Code aus (Datenanalyse, Umrechnungen, Dateien verarbeiten). Braucht Bestätigung.
 
@@ -292,7 +293,7 @@ def run_python(code: str) -> str:
 
 
 @tool(risky=True, enabled=lambda: settings.allow_shell,
-      summary=lambda a: f"Befehl ausführen: {a.get('command')}")
+      summary=lambda a: f"{L('Befehl ausführen', 'Run command')}: {a.get('command')}")
 def run_shell(command: str) -> str:
     """Führt einen Shell-Befehl auf dem PC aus. Braucht Bestätigung.
 

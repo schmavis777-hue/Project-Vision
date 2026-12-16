@@ -116,4 +116,18 @@ def load() -> Settings:
     )
 
 
+def set_env(key: str, value: str) -> None:
+    """Einstellung dauerhaft in ~/.vision/.env speichern und sofort aktiv setzen."""
+    HOME.mkdir(parents=True, exist_ok=True)
+    lines = ENV_FILE.read_text(encoding="utf-8").splitlines() if ENV_FILE.exists() else []
+    lines = [ln for ln in lines if not ln.startswith(f"{key}=")]
+    if value != "":
+        lines.append(f"{key}={value}")
+    ENV_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if value == "":
+        os.environ.pop(key, None)
+    else:
+        os.environ[key] = value
+
+
 settings = load()

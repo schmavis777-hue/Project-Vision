@@ -17,7 +17,7 @@ import secrets
 import socket
 from pathlib import Path
 
-from .config import ENV_FILE, settings
+from .config import settings
 
 PHONE_PORT = int(os.environ.get("VISION_PHONE_PORT", "8766") or 8766)
 
@@ -39,11 +39,8 @@ def lan_ip() -> str:
 
 
 def _set_env(key: str, value: str) -> None:
-    ENV_FILE.parent.mkdir(parents=True, exist_ok=True)
-    lines = ENV_FILE.read_text(encoding="utf-8").splitlines() if ENV_FILE.exists() else []
-    lines = [ln for ln in lines if not ln.startswith(f"{key}=")] + [f"{key}={value}"]
-    ENV_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    os.environ[key] = value
+    from .config import set_env
+    set_env(key, value)
 
 
 def ensure_token() -> str:

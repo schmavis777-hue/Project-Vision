@@ -50,6 +50,8 @@ An API key is like a password that lets Vision use the AI in the cloud. One is e
 | **Groq** | extremely fast answers | [console.groq.com/keys](https://console.groq.com/keys) → **Create API Key** | `gsk_` |
 | **Google Gemini** | very smart, understands images and your screen | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) → **Create API key** | `AIza` |
 
+More free providers Vision supports (add them for extra reliability): **Z.ai** (GLM-4.7-Flash free, incl. an image model) · **SambaNova** (very fast DeepSeek/Llama) · **Cloudflare Workers AI** (10,000 neurons/day, also needs your account ID) · **Cohere** (trial key, 1,000 calls/month) · **Hugging Face** (small monthly credit). Keys: `ZAI_API_KEY`, `SAMBANOVA_API_KEY`, `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`, `COHERE_API_KEY`, `HF_TOKEN`.
+
 Copy the key somewhere safe for a moment and never share it.
 
 ### Step 3: Install

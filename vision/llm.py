@@ -72,6 +72,24 @@ CATALOG: list[Provider] = [
              "meta-llama/llama-3.3-70b-instruct:free", "deepseek/deepseek-chat-v3-0324:free",
              "qwen/qwen2.5-vl-72b-instruct:free",
              extra_headers={"HTTP-Referer": "https://github.com/vision-assistant", "X-Title": "Vision"}),
+    # Z.ai: GLM-4.7-Flash & Co. dauerhaft kostenlos (inkl. Bildmodell GLM-4.6V-Flash)
+    Provider("zai", "https://api.z.ai/api/paas/v4", "ZAI_API_KEY",
+             "glm-4.5-flash", "glm-4.7-flash", "glm-4.6v-flash"),
+    # SambaNova: sehr schnelle offene Modelle (DeepSeek, Llama) auf eigenen Chips
+    Provider("sambanova", "https://api.sambanova.ai/v1", "SAMBANOVA_API_KEY",
+             "Meta-Llama-3.3-70B-Instruct", "DeepSeek-V3.1"),
+    # Cloudflare Workers AI: 10'000 Neurons pro Tag gratis, braucht zusätzlich die Account-ID
+    Provider("cloudflare",
+             f"https://api.cloudflare.com/client/v4/accounts/{os.environ.get('CLOUDFLARE_ACCOUNT_ID', '').strip()}/ai/v1"
+             if os.environ.get("CLOUDFLARE_ACCOUNT_ID") else "",
+             "CLOUDFLARE_API_TOKEN", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/openai/gpt-oss-120b",
+             "@cf/meta/llama-4-scout-17b-16e-instruct"),
+    # Cohere: Trial-Key gratis (1000 Aufrufe/Monat) – gut als Reserve
+    Provider("cohere", "https://api.cohere.ai/compatibility/v1", "COHERE_API_KEY",
+             "command-r7b-12-2024", "command-a-03-2025"),
+    # Hugging Face: ein Token für viele Anbieter, kleines Gratis-Guthaben pro Monat
+    Provider("huggingface", "https://router.huggingface.co/v1", "HF_TOKEN",
+             "openai/gpt-oss-20b:cheapest", "openai/gpt-oss-120b:cheapest"),
     Provider("custom", os.environ.get("CUSTOM_BASE_URL", "").rstrip("/"), "CUSTOM_API_KEY",
              os.environ.get("CUSTOM_MODEL", ""), os.environ.get("CUSTOM_MODEL", ""),
              os.environ.get("CUSTOM_VISION_MODEL") or None),

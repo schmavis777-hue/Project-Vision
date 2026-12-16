@@ -179,6 +179,17 @@ PROVIDERS_HELP = [
                         "Google Gemini – free, very smart, understands images"), "https://aistudio.google.com/apikey"),
     ("OPENROUTER_API_KEY", ("OpenRouter – viele kostenlose ':free'-Modelle", "OpenRouter – many free ':free' models"),
      "https://openrouter.ai/keys"),
+    ("ZAI_API_KEY", ("Z.ai GLM – GLM-4.7-Flash dauerhaft gratis, auch mit Bildmodell",
+                     "Z.ai GLM – GLM-4.7-Flash free forever, incl. an image model"), "https://z.ai/manage-apikey/apikey-list"),
+    ("SAMBANOVA_API_KEY", ("SambaNova – sehr schnell, DeepSeek & Llama gratis (Limits pro Minute)",
+                           "SambaNova – very fast, DeepSeek & Llama free (per-minute limits)"), "https://cloud.sambanova.ai/apis"),
+    ("CLOUDFLARE_API_TOKEN", ("Cloudflare Workers AI – 10'000 Neurons/Tag gratis (braucht auch die Account-ID)",
+                              "Cloudflare Workers AI – 10,000 neurons/day free (also needs the account ID)"),
+     "https://dash.cloudflare.com/profile/api-tokens"),
+    ("COHERE_API_KEY", ("Cohere – Trial-Key gratis, 1000 Aufrufe/Monat (gute Reserve)",
+                        "Cohere – free trial key, 1,000 calls/month (good reserve)"), "https://dashboard.cohere.com/api-keys"),
+    ("HF_TOKEN", ("Hugging Face – viele Modelle mit einem Token, kleines Gratis-Guthaben",
+                  "Hugging Face – many models with one token, small free credit"), "https://huggingface.co/settings/tokens"),
     ("ANTHROPIC_API_KEY", ("Anthropic Claude – beste Qualität (kostenpflichtig)", "Anthropic Claude – best quality (paid)"),
      "https://console.anthropic.com"),
     ("OPENAI_API_KEY", ("OpenAI (kostenpflichtig)", "OpenAI (paid)"), "https://platform.openai.com/api-keys"),
@@ -231,9 +242,12 @@ def cmd_setup(args: argparse.Namespace) -> None:
     for key, label, url in PROVIDERS_HELP:
         print(f"  {c(L(*label), 'cyan')}\n  {c(url, 'dim')}")
         ask_val(key, key, secret=True)
+        if key == "CLOUDFLARE_API_TOKEN" and env.get(key):
+            ask_val("CLOUDFLARE_ACCOUNT_ID", L("Cloudflare Account-ID (im Dashboard rechts unten)",
+                                               "Cloudflare account ID (bottom right in the dashboard)"))
     found = [k for k, _, _ in PROVIDERS_HELP if env.get(k)]
     if len(found) > 1:
-        names = ",".join(k.split("_")[0].lower() for k in found)
+        names = ",".join({"HF": "huggingface", "ZAI": "zai"}.get(k.split("_")[0], k.split("_")[0].lower()) for k in found)
         print(c("\n  " + L(f"Reihenfolge der Anbieter (zuerst gefragt → zuletzt). Vorschlag: {names}",
                             f"Provider order (asked first → last). Suggestion: {names}"), "dim"))
         ask_val("VISION_PROVIDER_ORDER", L("Reihenfolge, durch Komma getrennt (leer = Standard)",

@@ -80,6 +80,11 @@ Einen reicht, alle sind kostenlos:
 | **Google Gemini** | sehr klug, sieht Bilder & Bildschirm | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 | OpenRouter | viele `:free`-Modelle | [openrouter.ai/keys](https://openrouter.ai/keys) |
 | NVIDIA NIM | Nemotron-Modelle | [build.nvidia.com](https://build.nvidia.com) |
+| Z.ai (GLM) | GLM-4.7-Flash dauerhaft gratis, auch Bildmodell | [z.ai](https://z.ai/manage-apikey/apikey-list) |
+| SambaNova | sehr schnell (DeepSeek, Llama) | [cloud.sambanova.ai](https://cloud.sambanova.ai/apis) |
+| Cloudflare Workers AI | 10'000 Neurons/Tag (+ Account-ID) | [dash.cloudflare.com](https://dash.cloudflare.com/profile/api-tokens) |
+| Cohere | Trial-Key, 1000 Aufrufe/Monat | [dashboard.cohere.com](https://dashboard.cohere.com/api-keys) |
+| Hugging Face | viele Modelle, kleines Guthaben | [huggingface.co](https://huggingface.co/settings/tokens) |
 
 **Tipp:** Groq + Gemini zusammen = schnell *und* klug *und* ausfallsicher.
 **Ganz ohne Internet?** [Ollama](https://ollama.com) installieren, `ollama pull qwen3:4b` – Vision nutzt es automatisch.

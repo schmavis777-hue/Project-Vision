@@ -96,3 +96,13 @@ def test_phone_cert_and_qr(tmp_path):
     paths = phone.ensure_cert()
     assert paths and open(paths[0]).read().startswith("-----BEGIN CERTIFICATE")
     assert "<svg" in phone.qr_svg("https://192.168.1.20:8766/?token=x")
+
+
+def test_new_free_providers(monkeypatch):
+    for k in ["ZAI_API_KEY", "SAMBANOVA_API_KEY", "COHERE_API_KEY", "HF_TOKEN"]:
+        monkeypatch.setenv(k, "x")
+    names = [p.name for p in llm.providers()]
+    assert {"zai", "sambanova", "cohere", "huggingface"} <= set(names)
+    assert "cloudflare" not in names  # ohne Account-ID nicht aktiv
+    zai = next(p for p in llm.providers() if p.name == "zai")
+    assert zai.vision == "glm-4.6v-flash"

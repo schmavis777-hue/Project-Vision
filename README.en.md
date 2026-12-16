@@ -121,6 +121,35 @@ HUD → ⚙ (top right) → **System → Settings → Language**: *English*, *De
 - 🎛️ **Holographic HUD** – reactor core, live diagnostics, activity log, boot sequence – plus the floating desktop orb.
 - 🔒 **Privacy & safety** – listens on localhost only, secrets are redacted before reaching a cloud model, every risky action needs your "yes", everything stays in `~/.vision`.
 
+## Server mode – an old laptop as your Vision server
+
+So Vision keeps running when your PC is off: an old laptop (or Raspberry Pi, mini PC) becomes the Vision server and runs 24/7. Your PC connects automatically whenever it's on.
+
+| | Laptop server (always on) | + PC connected (when on) |
+|---|---|---|
+| Phone app, Telegram, voice | ✓ | ✓ |
+| Reminders, morning briefing, memory | ✓ | ✓ |
+| Web search, weather, e-mail, reading the calendar | ✓ | ✓ |
+| Opening apps, media, screen, live mode | – | ✓ |
+| Files on the PC, Word documents | – | ✓ |
+
+**Set up the laptop (Debian/Ubuntu without a desktop):** log in on the laptop (directly or via `ssh`) and run:
+
+```bash
+sudo apt install -y git
+git clone https://github.com/schmavis777-hue/Project-Vision.git
+cd Project-Vision
+sudo ./scripts/install-server.sh
+```
+
+The script installs everything, asks for your API keys and sets up a **system service**: Vision starts at boot, the laptop never sleeps and keeps running with the **lid closed**. At the end it shows a **QR code for your phone** and a **PC code** (`VISION-…`).
+
+**Pair your PC (once):** on the Windows PC (Vision installed normally) open the command prompt in the Vision folder and run `.venv\Scripts\vision connect VISION-…your-code…` – or paste the code into the setup assistant at "PC code". Restart Vision; from now on the PC connects to the laptop by itself whenever it's running.
+
+**Tips:** give the laptop a fixed IP in your router (DHCP reservation). Show the code again: `sudo -u YOURNAME vision server code`. Log: `journalctl -u vision -f`. Unpair: `vision disconnect`.
+
+**Security:** the PC connects encrypted and checks the fingerprint of the laptop's certificate (certificate pinning). Without the secret code nobody can reach Vision. Actions with consequences are still confirmed before they run on the PC.
+
 ## Settings
 
 | What | Where |
@@ -170,6 +199,8 @@ vision setup           setup assistant
 vision doctor          check everything
 vision autostart on    start with your PC
 vision phone on        connect your phone (shows the QR code)
+vision server          server mode (old laptop) – runs 24/7
+vision connect CODE    pair this PC with the server
 ```
 
 ## Developers

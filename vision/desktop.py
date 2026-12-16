@@ -67,12 +67,24 @@ def _plain(md: str) -> str:
 
 
 def _base() -> str:
+    from . import remote
+    if remote.role() == "client":
+        return remote.server_url()
     host = "127.0.0.1" if settings.host in {"0.0.0.0", "::"} else settings.host
     return f"http://{host}:{settings.port}"
 
 
 def _headers() -> dict[str, str]:
+    from . import remote
+    if remote.role() == "client":
+        return {"X-Vision-Token": remote.server_token()}
     return {"X-Vision-Token": settings.access_token} if settings.access_token else {}
+
+
+def _hx() -> dict[str, Any]:
+    """httpx-Optionen: im Client-Modus nur dem gepinnten Server-Zertifikat vertrauen."""
+    from . import remote
+    return remote.http_kwargs() if remote.role() == "client" else {}
 
 
 def _prefs_path() -> Any:
@@ -104,7 +116,7 @@ def start_server_thread(voice: bool) -> threading.Thread:
 
                 async def report(state: str, label: str = "") -> None:
                     try:
-                        async with httpx.AsyncClient(timeout=3) as c:
+                        async with httpx.AsyncClient(timeout=3, **_hx()) as c:
                             await c.post(f"{_base()}/api/state", json={"state": state, "label": label},
                                          headers=_headers())
                     except Exception:  # noqa: BLE001
@@ -123,6 +135,39 @@ def start_server_thread(voice: bool) -> threading.Thread:
         asyncio.run(main())
 
     t = threading.Thread(target=run, daemon=True, name="vision-server")
+    t.start()
+    return t
+
+
+def start_client_thread(voice: bool) -> threading.Thread:
+    """Client-Modus: PC meldet seine Werkzeuge beim Server an; der Sprachmodus fragt den Server."""
+    from . import remote
+
+    def run() -> None:
+        async def main() -> None:
+            tasks = [asyncio.create_task(remote.run_agent())]
+            if voice:
+                from .voice import VoiceLoop
+
+                async def report(state: str, label: str = "") -> None:
+                    try:
+                        async with httpx.AsyncClient(timeout=3, **_hx()) as c:
+                            await c.post(f"{_base()}/api/state", json={"state": state, "label": label},
+                                         headers=_headers())
+                    except Exception:  # noqa: BLE001
+                        pass
+
+                async def voice_main() -> None:
+                    try:
+                        vl = VoiceLoop(on_state=report, remote=True)
+                    except ImportError:
+                        return
+                    await vl.run()
+                tasks.append(asyncio.create_task(voice_main()))
+            await asyncio.gather(*tasks)
+        asyncio.run(main())
+
+    t = threading.Thread(target=run, daemon=True, name="vision-client")
     t.start()
     return t
 
@@ -278,15 +323,17 @@ class Widget:
         m.tk_popup(e.x_root, e.y_root)
 
     def open_hud(self) -> None:
+        from . import remote
         url = _base().replace("127.0.0.1", "localhost") + "/"
-        if settings.access_token:
-            url += f"?token={settings.access_token}"
+        tok = remote.server_token() if remote.role() == "client" else settings.access_token
+        if tok:
+            url += f"?token={tok}"
         webbrowser.open(url)
 
     def set_live(self, on: bool) -> None:
         def run() -> None:
             try:
-                r = httpx.post(f"{_base()}/api/live", headers=_headers(), json={"on": on}, timeout=15)
+                r = httpx.post(f"{_base()}/api/live", headers=_headers(), json={"on": on}, timeout=15, **_hx())
                 if r.status_code != 200:
                     msg = r.json().get("detail", "Live-Modus konnte nicht starten.")
                     self.call_soon(lambda: self.notify(L("Live-Modus", "Live mode"), msg))
@@ -296,6 +343,11 @@ class Widget:
         threading.Thread(target=run, daemon=True).start()
 
     def open_pair(self) -> None:
+        from . import remote
+        if remote.role() == "client":
+            self.notify(L("Handy verbinden", "Connect phone"),
+                        L("Auf dem Server ausführen: vision server code", "Run on the server: vision server code"))
+            return
         webbrowser.open(f"http://localhost:{settings.port}/pair")
 
     def new_conv(self) -> None:
@@ -475,7 +527,7 @@ class Widget:
             w.writeframes(pcm)
         try:
             r = httpx.post(f"{_base()}/api/transcribe", headers=_headers(), timeout=120,
-                           files={"file": ("mic.wav", buf.getvalue(), "audio/wav")})
+                           files={"file": ("mic.wav", buf.getvalue(), "audio/wav")}, **_hx())
             text = r.json().get("text", "") if r.status_code == 200 else None
             err = None if r.status_code == 200 else r.json().get("detail", L("Spracherkennung fehlgeschlagen", "Speech recognition failed"))
         except Exception as exc:  # noqa: BLE001
@@ -504,7 +556,7 @@ class Widget:
     def _speak(self, text: str) -> None:
         def run() -> None:
             try:
-                r = httpx.post(f"{_base()}/api/tts", headers=_headers(), json={"text": text}, timeout=60)
+                r = httpx.post(f"{_base()}/api/tts", headers=_headers(), json={"text": text}, timeout=60, **_hx())
                 if r.status_code != 200:
                     return
                 import io as _io
@@ -537,7 +589,7 @@ class Widget:
 
     def _ask_thread(self, text: str, voice: bool = False) -> None:
         try:
-            with httpx.Client(timeout=httpx.Timeout(180, connect=5)) as c:
+            with httpx.Client(timeout=httpx.Timeout(180, connect=5), **_hx()) as c:
                 with c.stream("POST", f"{_base()}/api/chat", headers=_headers(),
                               json={"message": text, "conversation_id": self.conv,
                                     "channel": "voice" if voice else "chat"}) as r:
@@ -553,7 +605,7 @@ class Widget:
         """Server-Ereignisse (Zustand, Erinnerungen) per SSE empfangen, mit Wiederverbindung."""
         while True:
             try:
-                with httpx.Client(timeout=httpx.Timeout(60, connect=3)) as c:
+                with httpx.Client(timeout=httpx.Timeout(60, connect=3), **_hx()) as c:
                     with c.stream("GET", f"{_base()}/api/events", headers=_headers()) as r:
                         self.events.put(("state", {"state": "idle"}))
                         for line in r.iter_lines():
@@ -726,11 +778,15 @@ def main(voice: bool | None = None) -> None:
     if voice is None or voice is False:
         # Standard: „Vision, …“ hört im Hintergrund mit, sobald die Sprachpakete installiert sind
         voice = bool(voice) or (os.environ.get("VISION_WAKE", "1") != "0" and _voice_available())
-    # Läuft schon ein Vision-Server? Dann nur das Widget starten.
-    try:
-        httpx.get(f"{_base()}/api/status", headers=_headers(), timeout=1.5)
-    except Exception:  # noqa: BLE001
-        start_server_thread(voice)
+    from . import remote
+    if remote.role() == "client":
+        start_client_thread(voice)        # PC-Agent + Sprachmodus, alles läuft über den Server
+    else:
+        # Läuft schon ein Vision-Server? Dann nur das Widget starten.
+        try:
+            httpx.get(f"{_base()}/api/status", headers=_headers(), timeout=1.5)
+        except Exception:  # noqa: BLE001
+            start_server_thread(voice)
     w = Widget(voice)
     start_tray(w)
     keys = start_hotkeys(w)

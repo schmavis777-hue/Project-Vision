@@ -31,8 +31,13 @@ class Tool:
     risky: bool = False
     enabled: Callable[[], bool] | None = None
     summary: Callable[[dict[str, Any]], str] | None = None
+    remote: bool = False  # läuft auf dem verbundenen PC (Server-Modus)
 
     def is_enabled(self) -> bool:
+        if not self.remote:
+            from ..remote import PC_TOOLS, role
+            if self.name in PC_TOOLS and role() == "server":
+                return False  # auf dem Server nur über den verbundenen PC
         return self.enabled() if self.enabled else True
 
     def schema(self) -> dict[str, Any]:

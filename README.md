@@ -168,6 +168,44 @@ Vision schaut alle paar Sekunden auf deinen Bildschirm und **meldet sich von sel
 
 <img src="docs/screenshots/live-modus.png" alt="Live-Modus meldet einen Fehler im Terminal" width="800">
 
+## 🖧 Server-Modus – alter Laptop als Vision-Server
+
+Damit Vision auch läuft, wenn dein PC aus ist: Ein alter Laptop (oder Raspberry Pi, Mini-PC) wird zum Vision-Server und läuft rund um die Uhr. Dein PC verbindet sich automatisch, sobald er an ist.
+
+| | Laptop-Server (immer an) | + PC verbunden (wenn an) |
+|---|---|---|
+| Handy-App, Telegram, Sprache | ✓ | ✓ |
+| Erinnerungen, Morgen-Briefing, Gedächtnis | ✓ | ✓ |
+| Websuche, Wetter, E-Mail, Kalender lesen | ✓ | ✓ |
+| Apps öffnen, Medien, Bildschirm, Live-Modus | – | ✓ |
+| Dateien auf dem PC, Word-Dokumente | – | ✓ |
+
+### Laptop mit Debian (ohne Desktop) einrichten
+
+1. Am Laptop anmelden (direkt oder per `ssh`) und Vision holen:
+   ```bash
+   sudo apt install -y git
+   git clone https://github.com/schmavis777-hue/Project-Vision.git
+   cd Project-Vision
+   sudo ./scripts/install-server.sh
+   ```
+2. Das Skript installiert alles, fragt nach deinen API-Keys und richtet einen **Systemdienst** ein: Vision startet beim Hochfahren automatisch, der Laptop geht nie in den Ruhezustand und läuft auch mit **zugeklapptem Deckel** weiter.
+3. Am Ende zeigt es einen **QR-Code fürs Handy** und einen **PC-Code** (`VISION-…`).
+
+### PC koppeln (einmalig)
+
+Auf dem Windows-PC (Vision normal installiert) im Vision-Ordner die Eingabeaufforderung öffnen und eingeben:
+
+```bat
+.venv\Scripts\vision connect VISION-…dein-Code…
+```
+
+Oder beim Einrichtungsassistenten (`Setup-Vision.cmd`) bei „PC-Code“ einfügen. Danach Vision neu starten – ab jetzt verbindet sich der PC von selbst mit dem Laptop, sobald er läuft. Die Kugel, Strg+Alt+V und „Vision, …“ funktionieren wie gewohnt.
+
+**Tipps:** Gib dem Laptop im Router eine feste IP-Adresse (DHCP-Reservierung). Code erneut anzeigen: `sudo -u DEINNAME vision server code`. Log: `journalctl -u vision -f`. Kopplung aufheben: `vision disconnect`.
+
+**Sicherheit:** Der PC verbindet sich verschlüsselt und prüft den Fingerabdruck des Laptop-Zertifikats (Certificate Pinning). Ohne den geheimen Code kommt niemand an Vision heran. Aktionen mit Folgen werden weiterhin bestätigt, bevor sie am PC ausgeführt werden.
+
 ## 🎛️ Holografisches HUD
 
 Das HUD sieht aus wie ein Sci-Fi-Interface aus dem Kino: ein **rotierender Reaktor-Kern** in der Mitte, der auf jeden Zustand reagiert (cyan = bereit, grün = hört zu, bernstein = analysiert/arbeitet, pulsierend = spricht, rot = Störung), dazu Hex-Raster, Scanlinien, Eckwinkel-Rahmen und eine **Boot-Sequenz** beim Start.
@@ -267,6 +305,8 @@ vision setup           Einrichtungsassistent
 vision doctor          alles prüfen
 vision autostart on    mit dem PC starten
 vision phone on        Handy verbinden (zeigt den QR-Code im Terminal)
+vision server          Server-Modus (alter Laptop) – läuft rund um die Uhr
+vision connect CODE    diesen PC mit dem Server koppeln
 ```
 
 Alle Einstellungen: siehe [`.env.example`](.env.example).
@@ -287,6 +327,7 @@ vision/
 ├── desktop.py    Widget + Tray
 ├── autostart.py  Autostart für Windows/macOS/Linux
 ├── phone.py      Handy-Zugang: HTTPS-Zertifikat, Token, QR-Code
+├── remote.py     Server-Modus: PC-Agent, Kopplung, Certificate Pinning
 ├── live.py       Live-Modus: Bildschirm beobachten, Hinweise von selbst
 ├── files.py      Dateien hochladen und lesen (PDF, Word, Excel, PowerPoint, Text)
 ├── voice.py      freihändiger Sprachmodus (lokal)

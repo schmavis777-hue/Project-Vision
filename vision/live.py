@@ -78,7 +78,11 @@ class LiveWatcher:
         if os.environ.get("VISION_SCREEN_CLOUD", "1") == "0" and not settings.ollama_vision_model:
             raise RuntimeError("Bildschirm darf nicht in die Cloud (VISION_SCREEN_CLOUD=0), aber kein lokales "
                                "Vision-Modell eingestellt (VISION_OLLAMA_VISION_MODEL).")
-        if self.thumb() is None:
+        from .remote import hub, role
+        if role() == "server" and self.thumb is _thumb_default:
+            if not hub.connected():
+                raise RuntimeError(L("Der PC ist gerade nicht verbunden.", "The PC is not connected right now."))
+        elif self.thumb() is None:
             raise RuntimeError("Für den Live-Modus bitte installieren: pip install mss pillow")
         self.goal = goal.strip()
         self.interval = max(MIN_INTERVAL, int(interval or 8))
@@ -123,7 +127,7 @@ class LiveWatcher:
     async def tick(self, now: float | None = None) -> str | None:
         """Ein Durchgang. Gibt den gemeldeten Hinweis zurück (oder None)."""
         now = now or time.time()
-        thumb = await asyncio.to_thread(self.thumb)
+        thumb = await self._get_thumb()
         changed = _diff(thumb, self._last_thumb) > 0.02
         stale = now - self._last_analysis > 90
         if not changed and not stale:
@@ -148,6 +152,21 @@ class LiveWatcher:
             return msg
         return None
 
+    async def _get_thumb(self) -> list[int] | None:
+        from .remote import hub, role
+        if role() == "server" and self.thumb is _thumb_default:
+            return await hub.call("_thumb", timeout=20)
+        return await asyncio.to_thread(self.thumb)
+
+    async def _get_screenshot(self) -> str:
+        from .remote import hub, role
+        if self.capture:
+            return await asyncio.to_thread(self.capture)
+        if role() == "server":
+            return await hub.call("_screenshot", {"max_side": 1280}, timeout=30)
+        from .tools.pc import screenshot_b64
+        return await asyncio.to_thread(screenshot_b64, 1280)
+
     def _duplicate(self, msg: str) -> bool:
         words = set(re.findall(r"\w{4,}", msg.lower()))
         for old in self.hints:
@@ -157,8 +176,7 @@ class LiveWatcher:
         return False
 
     async def analyze(self) -> dict[str, Any] | None:
-        from .tools.pc import screenshot_b64
-        img = await asyncio.to_thread(self.capture or (lambda: screenshot_b64(1280)))
+        img = await self._get_screenshot()
         earlier = "\n".join(f"- {h}" for h in self.hints) or "(noch keine)"
         prompt = (
             "Du bist Vision und schaust als hilfsbereiter Assistent auf den Bildschirm des Nutzers.\n"

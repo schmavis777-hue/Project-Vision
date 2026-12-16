@@ -7,6 +7,8 @@
     vision desktop    schwebendes Widget + Tray-Icon (ideal für Windows)
     vision autostart on   mit Windows/macOS/Linux starten
     vision phone on   Handy verbinden (QR-Code)
+    vision server     Server-Modus (alter Laptop, Raspberry Pi …) – läuft rund um die Uhr
+    vision connect CODE   diesen PC mit dem Server koppeln
     vision setup      Einrichtungsassistent (API-Keys, Name, Stadt)
     vision doctor     prüft alle KI-Anbieter und Funktionen
 """
@@ -92,6 +94,40 @@ def cmd_serve(args: argparse.Namespace) -> None:
         asyncio.run(main())
     except KeyboardInterrupt:
         print("\n" + _L("Tschüss! 👋", "Bye! 👋"))
+
+
+# ------------------------------------------------------------------------------ server
+def cmd_server(args: argparse.Namespace) -> None:
+    import os
+
+    from . import phone, remote
+    from .config import set_env, settings
+    set_env("VISION_ROLE", "server")
+    if not phone.enabled():
+        phone.set_enabled(True)
+    phone.ensure_token()
+    code = remote.make_code()
+    url = phone.pair_url()
+    if args.what == "code" or sys.stdout is None or not sys.stdout.isatty() or os.environ.get("INVOCATION_ID"):
+        # als Dienst (systemd) oder „vision server code“: nur die Kopplungsdaten ausgeben
+        print(f"PC-Code / PC code:\n{code}\n\nHandy / Phone:\n{url}", flush=True)
+        if args.what == "code":
+            phone.print_qr(url)
+            return
+    else:
+        print(c(BANNER, "cyan"))
+        print(c("\n   " + _L("SERVER-MODUS", "SERVER MODE") + f"  ·  v{__version__}", "bold"))
+        print(c("\n   📱 " + _L("Handy: QR-Code scannen (gleiches WLAN)", "Phone: scan the QR code (same Wi-Fi)"), "green"))
+        phone.print_qr(url)
+        print(f"   {url}\n")
+        print(c("   💻 " + _L("PC koppeln – am PC einmal eingeben:", "Pair your PC – run this once on the PC:"), "green"))
+        print("   " + c(f"vision connect {code}", "bold") + "\n")
+        print(c("   " + _L("(Code später wieder anzeigen: vision server code)", "(show the code again later: vision server code)"), "dim"))
+    import uvicorn
+    try:
+        uvicorn.run("vision.server:app", host="127.0.0.1", port=settings.port, log_level="warning", access_log=False)
+    except KeyboardInterrupt:
+        pass
 
 
 # ------------------------------------------------------------------------------ chat
@@ -207,6 +243,8 @@ def _read_env(path) -> dict[str, str]:  # type: ignore[no-untyped-def]
 
 
 def cmd_setup(args: argparse.Namespace) -> None:
+    import os
+
     from .config import ENV_FILE, HOME
     HOME.mkdir(parents=True, exist_ok=True)
     env = _read_env(ENV_FILE)
@@ -263,11 +301,25 @@ def cmd_setup(args: argparse.Namespace) -> None:
     print(c("  " + L("Installiere Ollama (ollama.com) und lade ein Modell: ollama pull qwen3:4b",
                      "Install Ollama (ollama.com) and pull a model: ollama pull qwen3:4b"), "dim"))
     ask_val("VISION_OLLAMA_MODEL", L("Lokales Modell", "Local model"))
-    print(c("\n  " + L("Handy", "Phone"), "bold"))
-    v = input("  " + L("Vision auch aufs Handy holen (gleiches WLAN, per QR-Code)? [j/N]: ",
+    server_role = os.environ.get("VISION_ROLE", "").lower() == "server"
+    if not server_role:
+        print(c("\n  " + L("Handy", "Phone"), "bold"))
+    v = "" if server_role else input("  " + L("Vision auch aufs Handy holen (gleiches WLAN, per QR-Code)? [j/N]: ",
                        "Use Vision on your phone too (same Wi-Fi, via QR code)? [y/N]: ")).strip().lower()
     if v in yes - {""}:
         env["VISION_PHONE"] = "1"
+    if not server_role:
+        print(c("\n  " + L("Vision-Server (optional)", "Vision server (optional)"), "bold"))
+        print(c("  " + L("Läuft Vision auf einem eigenen Server (z. B. alter Laptop)? Dann hier den PC-Code einfügen.",
+                         "Does Vision run on a server of its own (e.g. an old laptop)? Then paste the PC code here."), "dim"))
+        code = input("  " + L("PC-Code (leer = kein Server): ", "PC code (empty = no server): ")).strip()
+        if code:
+            try:
+                from . import remote
+                res = remote.connect(code)
+                print(c("  ✓ " + L("Gekoppelt mit", "Paired with") + f" {res['url']}", "green"))
+            except Exception as exc:  # noqa: BLE001
+                print(c(f"  ✗ {exc}", "red"))
     print(c("\n  " + L("Optional", "Optional"), "bold"))
     ask_val("TELEGRAM_BOT_TOKEN", L("Telegram-Bot-Token (von @BotFather)", "Telegram bot token (from @BotFather)"), secret=True)
     print(c("  " + L("E-Mail: Gmail, Outlook/Hotmail, GMX, web.de, Bluewin, iCloud, Yahoo, T-Online … werden erkannt.",
@@ -299,6 +351,10 @@ def cmd_setup(args: argparse.Namespace) -> None:
         phone.ensure_token()
         print(c("  📱 " + L("Handy: Nach dem Start Rechtsklick auf die Kugel → Handy verbinden (oder: vision phone).",
                            "Phone: after starting, right-click the orb → Connect phone (or: vision phone)."), "green"))
+    if server_role:
+        print("  " + L("Server neu starten, damit es gilt:", "Restart the server to apply:") + "  "
+              + c("sudo systemctl restart vision", "bold") + "\n")
+        return
     try:
         from . import autostart
         if input("\n  " + L("Soll Vision mit dem PC starten (Widget + Tray)? [J/n]: ",
@@ -368,6 +424,11 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("voice", help="nur Sprachmodus (ohne HUD)")
     p_desk = sub.add_parser("desktop", help="schwebendes Widget + Tray-Icon")
     p_desk.add_argument("--voice", action="store_true", dest="desk_voice")
+    p_srv = sub.add_parser("server", help="Server-Modus (z. B. alter Laptop): läuft ohne Bildschirm rund um die Uhr")
+    p_srv.add_argument("what", nargs="?", choices=["run", "code"], default="run")
+    p_con = sub.add_parser("connect", help="diesen PC mit einem Vision-Server koppeln")
+    p_con.add_argument("code")
+    sub.add_parser("disconnect", help="Kopplung mit dem Vision-Server aufheben")
     p_phone = sub.add_parser("phone", help="Handy-Zugang: on/off/status/neu (zeigt QR-Code)")
     p_phone.add_argument("mode", choices=["on", "off", "status", "neu"], nargs="?", default="status")
     p_auto = sub.add_parser("autostart", help="mit dem PC starten: on/off/status")
@@ -388,6 +449,23 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "desktop":
         from .desktop import main as desktop_main
         desktop_main(voice=True if (args.voice or args.desk_voice) else None)
+    elif args.cmd == "server":
+        cmd_server(args)
+    elif args.cmd == "connect":
+        from . import remote
+        try:
+            res = remote.connect(args.code)
+        except Exception as exc:  # noqa: BLE001
+            print(c(f"✗ {exc}", "red"))
+            sys.exit(1)
+        print(c("✓ " + _L("Gekoppelt mit", "Paired with") + f" {res['url']}", "green"))
+        print("  " + _L("Starte jetzt (oder neu):", "Now start (or restart):") + "  " + c("vision desktop", "bold"))
+        print(c("  " + _L("Der PC verbindet sich ab jetzt automatisch, sobald er läuft.",
+                          "From now on this PC connects automatically whenever it's running."), "dim"))
+    elif args.cmd == "disconnect":
+        from . import remote
+        remote.disconnect()
+        print(c(_L("Kopplung aufgehoben – Vision läuft wieder nur lokal.", "Unpaired – Vision runs locally again."), "green"))
     elif args.cmd == "phone":
         from . import phone
         if args.mode == "neu":

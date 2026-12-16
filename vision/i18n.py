@@ -90,6 +90,15 @@ STRINGS: dict[str, dict[str, str]] = {
     "default_img_q": {"de": "Was siehst du?", "en": "What do you see?"},
     "no_model": {"de": "Kein KI-Modell erreichbar. Trage einen kostenlosen API-Key ein (vision setup) oder starte Ollama.",
                  "en": "No AI model reachable. Add a free API key (vision setup) or start Ollama."},
+    "pc_on": {"de": "Du läufst auf einem Server. Der PC des Nutzers ({v}) ist verbunden: PC-Werkzeuge (Apps, Bildschirm, "
+                    "Dateien, Word …) wirken auf diesem PC.",
+              "en": "You run on a server. The user's PC ({v}) is connected: PC tools (apps, screen, files, Word …) act on that PC."},
+    "pc_off": {"de": "Du läufst auf einem Server. Der PC des Nutzers ist gerade AUS oder nicht verbunden: PC-Steuerung, "
+                     "Bildschirm, Dateien auf dem PC und Live-Modus sind nicht verfügbar. Sag das kurz, wenn danach gefragt "
+                     "wird; alles andere (Web, Wetter, Erinnerungen, E-Mail, Kalender, Gedächtnis) funktioniert.",
+               "en": "You run on a server. The user's PC is currently OFF or not connected: PC control, the screen, files on "
+                     "the PC and live mode are unavailable. Say so briefly if asked; everything else (web, weather, "
+                     "reminders, e-mail, calendar, memory) works."},
     # ---------------------------------------------------------------- Live-Modus
     "live_on": {"de": "👁 Live-Modus ist an – ich schaue alle {s} Sekunden mit und melde mich, wenn mir etwas auffällt. "
                       "Sag mir gern, worauf ich achten soll (z. B. „achte auf Fehler in meinem Code“).",

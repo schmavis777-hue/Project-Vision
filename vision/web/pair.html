@@ -35,6 +35,9 @@ button{font:700 12px "Orbitron",sans-serif;letter-spacing:.2em;padding:12px 20px
 .status{display:flex;align-items:center;gap:14px;margin-bottom:22px}
 .dot{width:10px;height:10px;border-radius:50%;background:#56618a}.dot.live{background:var(--green);box-shadow:0 0 10px var(--green)}
 a{color:var(--c)}
+#pc{margin-top:26px;display:none}#pc code{display:block;font:13px "Share Tech Mono",monospace;color:#9cf0ff;word-break:break-all;
+  background:#01070c;border:1px solid #4fd8ff33;padding:12px;margin:10px 0;user-select:all}
+#pc .on{padding:8px 14px;font-size:11px}
 @media (max-width:760px){.grid{grid-template-columns:1fr}#qr{width:100%}}
 </style>
 </head>
@@ -67,6 +70,10 @@ a{color:var(--c)}
       </ol>
     </div>
   </div>
+  <div class="holo" id="pc"><h2>💻 PC MIT DIESEM SERVER KOPPELN</h2>
+    <div id="pcState"></div>
+    <p>Am PC einmal in der Eingabeaufforderung ausführen (im Vision-Ordner: <b>.venv\Scripts\vision</b>) – oder im Einrichtungsassistenten bei „PC-Code“ einfügen:</p>
+    <code id="pcCode"></code><button class="on" id="copyPc">KOPIEREN</button></div>
 </main>
 <template id="en">
   <h1>CONNECT PHONE</h1>
@@ -96,6 +103,10 @@ a{color:var(--c)}
       </ol>
     </div>
   </div>
+  <div class="holo" id="pc"><h2>💻 PAIR A PC WITH THIS SERVER</h2>
+    <div id="pcState"></div>
+    <p>Run this once on the PC in the command prompt (in the Vision folder: <b>.venv\Scripts\vision</b>) – or paste it into the setup assistant at “PC code”:</p>
+    <code id="pcCode"></code><button class="on" id="copyPc">COPY</button></div>
 </template>
 <script>
 "use strict";
@@ -112,6 +123,14 @@ async function load(){
   const b = document.getElementById("toggle"); b.textContent = on ? (EN ? "TURN OFF" : "AUSSCHALTEN") : (EN ? "TURN ON" : "EINSCHALTEN"); b.className = on ? "off" : "on";
   document.getElementById("qr").innerHTML = on ? (s.qr || "pip install segno") : (EN ? "Phone access is off.<br>Turn it on above." : "Handy-Zugang ist aus.<br>Schalte ihn oben ein.");
   document.getElementById("url").textContent = on ? s.url : "";
+  if (s.pc_code){
+    document.getElementById("pc").style.display = "block";
+    document.getElementById("pcCode").textContent = "vision connect " + s.pc_code;
+    document.getElementById("pcState").innerHTML = s.pc
+      ? `<span class="dot live" style="display:inline-block"></span> ${EN ? "Connected" : "Verbunden"}: <b>${s.pc.name}</b>`
+      : `<span class="dot" style="display:inline-block"></span> ${EN ? "No PC connected right now" : "Gerade kein PC verbunden"}`;
+    document.getElementById("copyPc").onclick = () => { navigator.clipboard.writeText(document.getElementById("pcCode").textContent); };
+  }
 }
 document.getElementById("toggle").onclick = async () => {
   await fetch("/api/phone", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({enabled: !on})});

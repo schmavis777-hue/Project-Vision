@@ -68,6 +68,8 @@ def ensure_cert() -> tuple[str, str] | None:
     marker = settings.data_dir / "phone-cert.ip"
     if cert_file.exists() and key_file.exists() and marker.exists() and marker.read_text() == ip:
         return str(cert_file), str(key_file)
+    if cert_file.exists() and key_file.exists() and os.environ.get("VISION_ROLE", "").lower() == "server":
+        return str(cert_file), str(key_file)  # Server: Zertifikat bleibt gleich (PC hat es gepinnt)
     try:
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes, serialization

@@ -31,7 +31,7 @@ FOLLOW_UP_S = 8.0
 
 
 class VoiceLoop:
-    def __init__(self, on_event: Any = None, on_state: Any = None) -> None:
+    def __init__(self, on_event: Any = None, on_state: Any = None, remote: bool = False) -> None:
         import numpy as np
         import sounddevice as sd
         self.np, self.sd = np, sd
@@ -40,6 +40,7 @@ class VoiceLoop:
         self.follow_until = 0.0
         self.on_event = on_event or (lambda e: None)
         self.on_state = on_state
+        self.remote = remote
         self.queue: asyncio.Queue[Any] = asyncio.Queue()
 
     # ------------------------------------------------------------- Aufnahme
@@ -95,6 +96,17 @@ class VoiceLoop:
             await asyncio.sleep(0.25)
             self.speaking = False
 
+    async def _remote_tts(self, text: str) -> bytes | None:
+        import httpx
+
+        from .remote import http_kwargs, server_token, server_url
+        try:
+            async with httpx.AsyncClient(timeout=60, **http_kwargs()) as c:
+                r = await c.post(f"{server_url()}/api/tts", json={"text": text}, headers={"X-Vision-Token": server_token()})
+            return r.content if r.status_code == 200 else None
+        except Exception:  # noqa: BLE001
+            return None
+
     async def _state(self, state: str, label: str = "") -> None:
         if self.on_state:
             await self.on_state(state, label)
@@ -102,6 +114,8 @@ class VoiceLoop:
     async def say(self, text: str) -> None:
         await self._state("speaking")
         mp3 = await speech.synthesize(text)
+        if mp3 is None and self.remote:
+            mp3 = await self._remote_tts(text)
         if mp3:
             await self._play(mp3)
         else:
@@ -134,7 +148,12 @@ class VoiceLoop:
             self.on_event({"type": "heard", "text": text})
             await self._state("thinking")
             reply = []
-            async for ev in agent.run(self.conv, text, channel="voice"):
+            if self.remote:
+                from .remote import chat_events
+                stream = chat_events(self.conv, text, channel="voice")
+            else:
+                stream = agent.run(self.conv, text, channel="voice")
+            async for ev in stream:
                 if ev["type"] == "conv":
                     self.conv = ev["id"]
                 elif ev["type"] in {"token"}:

@@ -70,6 +70,12 @@ def system_prompt(user_text: str, channel: str, summary: str) -> str:
         lines += ["", t("facts_head"), *facts]
     if summary:
         lines += ["", t("summary_head"), summary]
+    from .remote import hub, role
+    if role() == "server":
+        if hub.connected():
+            lines.append(t("pc_on", v=hub.info.get("name", "PC")))
+        else:
+            lines.append(t("pc_off"))
     from .live import watcher
     live_line = watcher.context_line()
     if live_line:

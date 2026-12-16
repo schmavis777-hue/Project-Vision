@@ -17,6 +17,7 @@ dependencies = [
     "python-multipart>=0.0.9",
     "cryptography>=42",   # HTTPS fürs Handy (Mikrofon braucht eine sichere Verbindung)
     "segno>=1.6",         # QR-Code zum Koppeln
+    "websockets>=12",     # Server-Modus: PC ↔ Server
 ]
 
 [project.optional-dependencies]

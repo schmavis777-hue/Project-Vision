@@ -15,7 +15,7 @@ import secrets
 from pathlib import Path
 from typing import Any, AsyncIterator
 
-from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi import FastAPI, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
@@ -166,10 +166,18 @@ async def pair_page() -> HTMLResponse:
 
 @app.get("/api/phone")
 async def phone_status() -> dict[str, Any]:
+    from . import remote
     on = phone.enabled()
     url = phone.pair_url() if on else ""
+    pc_code = ""
+    if on and remote.role() == "server":
+        try:
+            pc_code = remote.make_code()
+        except RuntimeError:
+            pass
     return {"enabled": on, "url": url, "qr": phone.qr_svg(url) if on else None,
-            "https": bool(phone.ensure_cert()) if on else None, "ip": phone.lan_ip(), "port": phone.PHONE_PORT}
+            "https": bool(phone.ensure_cert()) if on else None, "ip": phone.lan_ip(), "port": phone.PHONE_PORT,
+            "pc_code": pc_code, "pc": remote.hub.info if remote.hub.connected() else None}
 
 
 @app.post("/api/phone")
@@ -243,6 +251,29 @@ async def upload(file: UploadFile) -> dict[str, Any]:
         raise HTTPException(413, str(exc)) from exc
     meta.pop("path", None)
     return meta
+
+
+@app.websocket("/api/agent")
+async def agent_socket(ws: WebSocket) -> None:
+    """Der PC-Agent verbindet sich hier (Server-Modus)."""
+    from .remote import hub
+    token = ws.headers.get("x-vision-token") or ws.query_params.get("token") or ""
+    if not settings.access_token or not secrets.compare_digest(token, settings.access_token):
+        await ws.close(code=4401)
+        return
+    await ws.accept()
+    try:
+        hello = json.loads(await ws.receive_text())
+        await hub.attach(ws, hello)
+        while True:
+            msg = json.loads(await ws.receive_text())
+            if msg.get("type") == "result":
+                hub.resolve(msg)
+    except (WebSocketDisconnect, RuntimeError, json.JSONDecodeError):
+        pass
+    finally:
+        if hub.ws is ws:
+            await hub.detach()
 
 
 @app.get("/api/events")
@@ -332,6 +363,8 @@ async def status() -> dict[str, Any]:
     return {
         "name": settings.name, "version": __version__, "lang": __import__("vision.i18n", fromlist=["lang"]).lang(),
         "language": settings.language, **llm.status(),
+        "role": __import__("vision.remote", fromlist=["role"]).role(),
+        "pc": __import__("vision.remote", fromlist=["hub"]).hub.info if __import__("vision.remote", fromlist=["hub"]).hub.connected() else None,
         "tools": [{"name": t.name, "risky": t.risky} for t in tools.active_tools()],
         "speech": speech.capabilities(),
     }

@@ -93,6 +93,11 @@ def system_prompt(user_text: str, channel: str, summary: str) -> str:
         lines += ["", "Was du über den Nutzer weißt (aus deinem Gedächtnis):", *facts]
     if summary:
         lines += ["", "Zusammenfassung des bisherigen Gesprächs:", summary]
+    from .live import watcher
+    live_line = watcher.context_line()
+    if live_line:
+        lines += ["", live_line, "Beziehe dich darauf, wenn der Nutzer „das hier“, „dieser Fehler“ o. Ä. sagt. "
+                  "Für Details nutze look_at_screen."]
     return "\n".join(lines)
 
 
@@ -172,7 +177,8 @@ def _label(name: str) -> str:
         "write_clipboard": "Kopiere", "system_info": "Systemdiagnose", "lock_screen": "Sperre Bildschirm",
         "power": "Energieverwaltung", "send_email": "Sende E-Mail", "send_to_phone": "Sende ans Handy",
         "run_shell": "Führe Befehl aus", "create_word_document": "Erstelle Word-Dokument",
-        "add_calendar_event": "Trage Termin ein",
+        "add_calendar_event": "Trage Termin ein", "start_live_mode": "Starte Live-Modus",
+        "stop_live_mode": "Beende Live-Modus",
     }.get(name, name.replace("__", " › ").replace("_", " "))
 
 
@@ -202,7 +208,15 @@ class Agent:
                 yield {"type": "done", "text": msg}
                 return
 
-        # 2) Sofort-Befehle
+        # 2) Sofort-Befehle (inkl. Live-Modus an/aus)
+        live_reply = await _live_command(text) if not images else None
+        if live_reply:
+            s.add_message(cid, {"role": "user", "content": text})
+            s.add_message(cid, {"role": "assistant", "content": live_reply})
+            yield {"type": "meta", "provider": "lokal", "model": "sofort", "tier": "instant"}
+            yield {"type": "token", "text": live_reply}
+            yield {"type": "done", "text": live_reply}
+            return
         if not images:
             quick = await asyncio.to_thread(try_instant, text)
             if quick:
@@ -413,6 +427,28 @@ class Agent:
             return
         if summary.strip():
             s.set_summary(cid, summary.strip(), old[-1][0])
+
+
+_LIVE_ON = re.compile(r"^\W*(vision[,!.]?\s*)?(live[- ]?modus (an|ein|starten|aktivieren)|starte (den )?live[- ]?modus|"
+                      r"schau (mal )?mit|guck mit|live mode on|start live mode|watch my screen)\W*$", re.I)
+_LIVE_OFF = re.compile(r"^\W*(vision[,!.]?\s*)?(live[- ]?modus (aus|stopp|stoppen|beenden|deaktivieren)|"
+                       r"(hör|hoer) auf (mit(zu)?schauen|zu ?schauen)|schau nicht mehr mit|live mode off|stop live mode)\W*$",
+                       re.I)
+
+
+async def _live_command(text: str) -> str | None:
+    from .live import watcher
+    if _LIVE_ON.match(text or ""):
+        try:
+            st = await watcher.start()
+        except RuntimeError as exc:
+            return f"Live-Modus geht gerade nicht: {exc}"
+        return (f"👁 Live-Modus ist an – ich schaue alle {st['interval']} Sekunden mit und melde mich, wenn mir "
+                "etwas auffällt. Sag mir gern, worauf ich achten soll (z. B. „achte auf Fehler in meinem Code“).")
+    if _LIVE_OFF.match(text or ""):
+        await watcher.stop("vom Nutzer")
+        return "Live-Modus ist aus."
+    return None
 
 
 class _NoTool:

@@ -34,6 +34,8 @@ async def run_bot() -> None:
                 await c.post(f"{api}/sendMessage", json={"chat_id": chat, "text": text[i:i + 4000]})
 
         async def push(event: dict[str, Any]) -> None:
+            if event.get("silent") or event.get("type") in {"live", "state"}:
+                return  # Live-Hinweise gehören auf den PC, nicht aufs Handy
             if settings.telegram_chat_id:
                 await send(settings.telegram_chat_id, f"🔔 {event.get('title', '')}: {event.get('text', '')}")
 

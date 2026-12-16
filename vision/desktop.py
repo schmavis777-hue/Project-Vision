@@ -135,6 +135,7 @@ class Widget:
         self.conv: str | None = self.prefs.get("conv")
         self.panel: Any = None
         self.busy = False
+        self.live = False
 
         root = self.root = tk.Tk()
         root.title("Vision")
@@ -213,6 +214,11 @@ class Widget:
         cv.create_oval(c - r * 0.45, c - r * 0.45, c + r * 0.45, c + r * 0.45, fill="#ffffff", outline="")
         text = self.label or {"offline": "startet …", "thinking": "analysiert", "listening": "hört zu",
                               "speaking": "spricht", "error": "Störung"}.get(self.state, "")
+        if self.live:
+            if int(t * 1.25) % 2 == 0:
+                cv.create_oval(c + 30, 8, c + 38, 16, fill="#ff4d5e", outline="")
+            if not text:
+                text = "● live"
         if text:
             cv.create_text(c, SIZE + 8, text=text.upper()[:18], fill=core, font=("Consolas", 7, "bold"))
         self.root.after(40, self._animate)
@@ -253,6 +259,8 @@ class Widget:
         m.add_command(label="🎤 Sprechen", command=self.listen)
         m.add_command(label="HUD öffnen", command=self.open_hud)
         m.add_command(label="📱 Handy verbinden", command=self.open_pair)
+        live = tk.BooleanVar(value=self.live)
+        m.add_checkbutton(label="👁 Live-Modus (mitschauen)", variable=live, command=lambda: self.set_live(live.get()))
         m.add_command(label="Neues Gespräch", command=self.new_conv)
         m.add_separator()
         auto = tk.BooleanVar(value=autostart.is_enabled())
@@ -267,6 +275,18 @@ class Widget:
         if settings.access_token:
             url += f"?token={settings.access_token}"
         webbrowser.open(url)
+
+    def set_live(self, on: bool) -> None:
+        def run() -> None:
+            try:
+                r = httpx.post(f"{_base()}/api/live", headers=_headers(), json={"on": on}, timeout=15)
+                if r.status_code != 200:
+                    msg = r.json().get("detail", "Live-Modus konnte nicht starten.")
+                    self.call_soon(lambda: self.notify("Live-Modus", msg))
+            except Exception as exc:  # noqa: BLE001
+                err = str(exc)
+                self.call_soon(lambda: self.notify("Live-Modus", err))
+        threading.Thread(target=run, daemon=True).start()
 
     def open_pair(self) -> None:
         webbrowser.open(f"http://localhost:{settings.port}/pair")
@@ -547,7 +567,9 @@ class Widget:
                         self.notify("Vision", _plain(ev.get("label", "")))
                     elif ev.get("type") == "state":
                         self.state, self.label = ev["state"], ev.get("label", "")
-                    elif ev.get("type") in {"reminder", "briefing"}:
+                    elif ev.get("type") == "live_state":
+                        self.live = bool(ev.get("on"))
+                    elif ev.get("type") in {"reminder", "briefing", "live"}:
                         self.notify(ev.get("title", "Vision"), ev.get("text", ""))
                 elif kind == "chat":
                     t = ev.get("type")
@@ -657,6 +679,8 @@ def start_tray(widget: Widget) -> None:
         pystray.MenuItem("Sprechen", ui(widget.listen)),
         pystray.MenuItem("HUD öffnen", ui(widget.open_hud)),
         pystray.MenuItem("Handy verbinden", ui(widget.open_pair)),
+        pystray.MenuItem("Live-Modus (mitschauen)", lambda icon, item: widget.set_live(not widget.live),
+                         checked=lambda item: widget.live),
         pystray.MenuItem("Widget ein-/ausblenden", ui(lambda: widget.root.withdraw()
                                                        if widget.root.state() == "normal" else widget.root.deiconify())),
         pystray.MenuItem("Mit dem PC starten", lambda icon, item: autostart.set_enabled(not autostart.is_enabled(),

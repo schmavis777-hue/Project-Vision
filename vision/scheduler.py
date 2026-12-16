@@ -26,7 +26,8 @@ async def notify(event: dict[str, Any]) -> None:
             await fn(event)
         except Exception as exc:  # noqa: BLE001
             log.warning("Benachrichtigung fehlgeschlagen: %s", exc)
-    _desktop_toast(event.get("title", "Vision"), event.get("text", ""))
+    if not event.get("silent"):
+        _desktop_toast(event.get("title", "Vision"), event.get("text", ""))
 
 
 def _desktop_toast(title: str, text: str) -> None:

@@ -73,6 +73,9 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
   clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
 .icon-btn:hover{color:var(--c2);background:var(--cfaint)}
 .icon-btn.on{color:var(--deep);background:var(--c);box-shadow:0 0 14px var(--c)}
+#liveToggle.on{background:var(--red);box-shadow:0 0 16px var(--red);animation:livepulse 2s infinite}
+@keyframes livepulse{50%{box-shadow:0 0 4px var(--red)}}
+#roLive{animation:blink 1.6s steps(2) infinite}
 svg.i{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------------------------------------------------------- Seitenleisten */
@@ -232,10 +235,12 @@ label.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;
       <div class="ro opt"><div class="v" id="roWeather">--</div><div class="k" id="roCity">WETTER</div></div>
       <div class="ro opt"><div class="v" id="roCpu">--</div><div class="k">CPU</div></div>
       <div class="ro"><div class="v" id="roModel">--</div><div class="k">KERN</div></div>
+      <div class="ro" id="roLiveBox" style="display:none"><div class="v" id="roLive" style="color:var(--red)">● LIVE</div><div class="k" id="roLiveGoal">MITSCHAUEN</div></div>
       <div class="ro"><div class="v" id="roLink">●</div><div class="k">LINK</div></div>
     </div>
     <div class="tb">
       <button class="icon-btn" id="speakToggle" title="Antworten vorlesen"><svg class="i" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+      <button class="icon-btn" id="liveToggle" title="Live-Modus: Vision schaut auf deinen Bildschirm mit"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
       <button class="icon-btn" id="wakeToggle" title="Freihändig: auf „Vision“ hören"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
       <button class="icon-btn" id="openDrawer" title="Gedächtnis & System"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
     </div>
@@ -892,6 +897,9 @@ function listenEvents(){
   es.onerror = () => setLink(false);
   es.onmessage = e => {
     const ev = JSON.parse(e.data); if (ev.type === "hello") return;
+    if (ev.type === "live_state"){ setLive(ev.on, ev.goal); if (!ev.on && ev.reason && ev.reason !== "vom Nutzer") act("LIVE-MODUS AUS: " + ev.reason, "w"); return; }
+    if (ev.type === "live"){ Sfx.alert(); act("LIVE: " + (ev.text||""), "w"); toast("👁 " + (ev.title||"Vision · Live"), ev.text||"");
+      if (speakOn || wake.on) say(ev.text||""); if (document.hidden && window.Notification?.permission === "granted") new Notification("Vision · Live", {body: ev.text, icon: "/icon.svg"}); return; }
     if (ev.type === "state" && ev.state === "said"){ act("SPRACHBEFEHL BEANTWORTET", "o"); toast("Vision", ev.label || ""); return; }
     if (ev.type === "state"){ if (!busy && !speaking) Orb.set(ev.state === "tool" ? "tool" : ev.state, ev.label ? ev.label.toLowerCase() : undefined);
       if (ev.label && !busy) act(`MODUL: ${ev.label}`, "w"); return; }
@@ -903,6 +911,26 @@ function listenEvents(){
   };
 }
 function setLink(ok){ const l = $("#roLink"); l.textContent = ok ? "● ONLINE" : "○ OFFLINE"; l.style.color = ok ? "var(--green)" : "var(--red)"; if (!ok) Orb.set("offline"); else if (Orb.state === "offline") Orb.set("idle"); }
+
+/* ============================================================ Live-Modus */
+let liveOn = false;
+function setLive(on, goal){
+  liveOn = !!on;
+  $("#liveToggle").classList.toggle("on", liveOn);
+  $("#roLiveBox").style.display = liveOn ? "" : "none";
+  $("#roLiveGoal").textContent = (goal || "MITSCHAUEN").toUpperCase().slice(0, 14);
+  $("#roLiveGoal").title = goal || "";
+}
+$("#liveToggle").onclick = async () => {
+  if (liveOn){ await api("/api/live", {method:"POST", body: JSON.stringify({on:false})}); setLive(false); act("LIVE-MODUS AUS", "o"); return; }
+  const goal = prompt("👁 Live-Modus – Vision schaut alle paar Sekunden auf deinen Bildschirm und meldet sich, wenn ihm etwas auffällt.\n\nWorauf soll Vision achten? (leer lassen = allgemein)\nz. B. „Fehler in meinem Code“, „Schach: bessere Züge“, „verdächtige Mails“", "");
+  if (goal === null) return;
+  const r = await api("/api/live", {method:"POST", body: JSON.stringify({on:true, goal})});
+  if (!r.ok){ toast("Live-Modus", (await r.json().catch(()=>({}))).detail || "Konnte nicht starten."); return; }
+  const st = await r.json(); setLive(true, st.goal); act(`LIVE-MODUS AN · alle ${st.interval}s`, "o");
+  toast("👁 Live-Modus an", `Ich schaue alle ${st.interval} Sekunden mit${st.goal ? " – Fokus: " + st.goal : ""}. Nach 60 Minuten schalte ich mich selbst ab.`);
+};
+(async () => { try { const st = await (await api("/api/live")).json(); if (st.on) setLive(true, st.goal); } catch {} })();
 
 /* ============================================================ Uhr & Telemetrie */
 const DAYS = ["SONNTAG","MONTAG","DIENSTAG","MITTWOCH","DONNERSTAG","FREITAG","SAMSTAG"];
@@ -975,7 +1003,7 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || IS_LOCAL)
 
 /* ============================================================ Start */
 const SUGGEST = ["Wie wird das Wetter morgen?", "Was gibt es Neues in der Tech-Welt?", "Erinnere mich in 20 Minuten an den Tee",
-  "Analysiere meinen Bildschirm", "Was weißt du über mich?", "Fasse meine Zwischenablage zusammen"];
+  "Analysiere meinen Bildschirm", "Schau mit und achte auf Fehler in meinem Code", "Was weißt du über mich?"];
 $("#chips").innerHTML = SUGGEST.map(s => `<button class="chip">${esc(s)}</button>`).join("");
 $("#chips").querySelectorAll(".chip").forEach(c => c.onclick = () => send(c.textContent));
 $("#toggleSide").onclick = () => $("#side").classList.toggle("show");

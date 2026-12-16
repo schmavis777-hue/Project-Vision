@@ -144,6 +144,19 @@ Vision läuft auf deinem PC – dein Handy wird zur Fernbedienung mit Mikrofon, 
 
 Technik: zweiter Server auf Port 8766 mit HTTPS, Zugriff nur mit geheimem Token aus dem QR-Code, die Kopplungsseite ist nur am PC selbst erreichbar. „Neuen QR-Code erstellen“ sperrt alle bisherigen Handys. Unterwegs ohne WLAN: Telegram-Bot oder [Tailscale](https://tailscale.com).
 
+## 👁 Live-Modus – Vision schaut mit
+
+Vision schaut alle paar Sekunden auf deinen Bildschirm und **meldet sich von selbst**, wenn ihm etwas auffällt: eine Fehlermeldung, ein Bug im Code, ein besserer Schachzug, eine verdächtige Mail. Bei normalem Arbeiten bleibt es still.
+
+- **Einschalten:** „Vision, schau mit“ · „Achte auf Fehler in meinem Code“ · Auge-Symbol im HUD · Rechtsklick auf die Kugel → Live-Modus
+- **Ausschalten:** „Live-Modus aus“ · „Hör auf mitzuschauen“ · nochmal aufs Auge · schaltet sich nach 60 Minuten selbst ab
+- **Versteht den Zusammenhang:** Während der Live-Modus läuft, weiß Vision, was auf deinem Bildschirm ist. „Wie behebe ich das?“ funktioniert ohne Erklärung.
+- **Spart Gratis-Limits:** Nur wenn sich der Bildschirm wirklich verändert, geht ein Bild an die KI (höchstens 90 pro Stunde, `VISION_LIVE_MAX_CALLS`).
+- **Sichtbar:** Solange er läuft, leuchtet oben rechts **● LIVE** und an der Kugel ein roter Punkt.
+- **Privat:** Mit `VISION_SCREEN_CLOUD=0` und einem lokalen Bildmodell (`VISION_OLLAMA_VISION_MODEL=qwen2.5vl:3b`) verlässt kein Bild deinen PC.
+
+<img src="docs/screenshots/live-modus.png" alt="Live-Modus meldet einen Fehler im Terminal" width="800">
+
 ## 🎛️ Holografisches HUD
 
 Das HUD sieht aus wie ein Sci-Fi-Interface aus dem Kino: ein **rotierender Reaktor-Kern** in der Mitte, der auf jeden Zustand reagiert (cyan = bereit, grün = hört zu, bernstein = analysiert/arbeitet, pulsierend = spricht, rot = Störung), dazu Hex-Raster, Scanlinien, Eckwinkel-Rahmen und eine **Boot-Sequenz** beim Start.
@@ -261,6 +274,7 @@ vision/
 ├── desktop.py    Widget + Tray
 ├── autostart.py  Autostart für Windows/macOS/Linux
 ├── phone.py      Handy-Zugang: HTTPS-Zertifikat, Token, QR-Code
+├── live.py       Live-Modus: Bildschirm beobachten, Hinweise von selbst
 ├── voice.py      freihändiger Sprachmodus (lokal)
 ├── speech.py     Edge-Neural-TTS, faster-whisper
 ├── telegram.py   Telegram-Bot ohne Zusatzpaket

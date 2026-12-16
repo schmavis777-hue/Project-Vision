@@ -351,6 +351,29 @@ async def actions(limit: int = 50) -> list[dict[str, Any]]:
 
 
 # ------------------------------------------------------------------------- Sprache
+class LiveIn(BaseModel):
+    on: bool
+    goal: str = ""
+    interval: int = 8
+
+
+@app.get("/api/live")
+async def live_status() -> dict[str, Any]:
+    from .live import watcher
+    return watcher.status()
+
+
+@app.post("/api/live")
+async def live_toggle(body: LiveIn) -> dict[str, Any]:
+    from .live import watcher
+    if not body.on:
+        return await watcher.stop("vom Nutzer")
+    try:
+        return await watcher.start(body.goal, body.interval)
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
 class StateIn(BaseModel):
     state: str
     label: str = ""

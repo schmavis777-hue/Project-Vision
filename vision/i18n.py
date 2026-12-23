@@ -126,6 +126,50 @@ STRINGS: dict[str, dict[str, str]] = {
                               "Erinnerungen und eine motivierende Zeile. Kompakt.",
                         "en": "Create my short morning briefing: today's weather, my appointments today, open "
                               "reminders and one motivating line. Compact."},
+    # Aufträge & Team
+    "mission_rule": {
+        "de": "- Du arbeitest gerade SELBSTSTÄNDIG an einem Auftrag im Hintergrund, der Nutzer ist nicht da. Keine "
+              "Rückfragen – entscheide selbst sinnvoll. Für grössere Teilaufgaben nutze delegate (dein Team). "
+              "Riskante Aktionen rufst du ganz normal auf: der Nutzer wird dann automatisch um sein Ja gebeten.",
+        "en": "- You are working ON YOUR OWN on a background job; the user is not here. No follow-up questions – "
+              "decide sensibly yourself. For bigger subtasks use delegate (your team). Call risky actions normally: "
+              "the user is then asked for their yes automatically.",
+    },
+    "mission_run": {
+        "de": "[AUFTRAG – du arbeitest selbstständig im Hintergrund]\nAuftrag „{title}“:\n{task}\n\n"
+              "Frühere Ergebnisse dieses Auftrags (nichts doppelt melden):\n{earlier}\n\n"
+              "Erledige den Auftrag jetzt mit deinen Werkzeugen. Schreib danach ein knappes Ergebnis und in die "
+              "letzte Zeile GENAU EINE Markierung: [STILL] = nichts Neues oder Wichtiges · [MELDEN] = der Nutzer "
+              "sollte es wissen · [DRINGEND] = er muss es sofort wissen (dann ruft Vision ihn an).",
+        "en": "[JOB – you are working on your own in the background]\nJob “{title}”:\n{task}\n\n"
+              "Earlier results of this job (don't report anything twice):\n{earlier}\n\n"
+              "Do the job now with your tools. Then write a brief result and EXACTLY ONE tag on the last line: "
+              "[QUIET] = nothing new or important · [REPORT] = the user should know · [URGENT] = they must know "
+              "right now (Vision will call them).",
+    },
+    "approval_title": {"de": "Wartet auf dein Ja: {v}", "en": "Waiting for your yes: {v}"},
+    "approval_text": {"de": "{v}\nAntworte im HUD unter Aufträge – oder per Telegram mit „ja {n}“ bzw. „nein {n}“.",
+                      "en": "{v}\nAnswer in the HUD under Jobs – or on Telegram with “yes {n}” or “no {n}”."},
+    "call_approval": {"de": "Hier ist Vision. Für den Auftrag {m} brauche ich dein Okay: {v}. Soll ich das machen? "
+                            "Sag ja oder nein.",
+                      "en": "Vision here. For the job {m} I need your okay: {v}. Shall I do it? Say yes or no."},
+    "call_mission": {"de": "Hier ist Vision. Wichtig, vom Auftrag {m}: {v}", "en": "Vision here. Important, from the job {m}: {v}"},
+    "worklog_head": {"de": "Was dein Team seit gestern selbstständig erledigt hat:",
+                     "en": "What your team did on its own since yesterday:"},
+    "heartbeat_default": {
+        "de": "# Herzschlag – das prüft Vision regelmässig\n\nVision geht diese Liste alle paar Minuten durch und "
+              "meldet sich NUR, wenn etwas wichtig ist. Schreib hier frei rein, was dir wichtig ist.\n\n"
+              "- Neue E-Mails: Ist etwas Wichtiges oder Dringendes dabei (Rechnungen, Fristen, Familie)? Dann kurz "
+              "melden und eine Antwort entwerfen.\n"
+              "- Termine: Beginnt in der nächsten Stunde ein Termin? Dann daran erinnern.\n"
+              "- Erinnerungen: Ist etwas überfällig?\n",
+        "en": "# Heartbeat – what Vision checks regularly\n\nVision goes through this list every few minutes and "
+              "ONLY speaks up when something matters. Write whatever is important to you here.\n\n"
+              "- New e-mail: anything important or urgent (invoices, deadlines, family)? Then report briefly and "
+              "draft a reply.\n"
+              "- Calendar: does an appointment start within the next hour? Then remind me.\n"
+              "- Reminders: is anything overdue?\n",
+    },
     # Telefon
     "phone_rule": {
         "de": "- Du TELEFONIERST gerade mit dem Nutzer. Er sieht keinen Bildschirm: fasse Ergebnisse gesprochen und "

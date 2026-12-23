@@ -43,6 +43,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     from . import files as fs
     await asyncio.to_thread(fs.cleanup)
     bg = [asyncio.create_task(scheduler.run_forever())]
+    from .remote import role as _role
+    if _role() != "client":  # Aufträge laufen dort, wo Vision zu Hause ist (PC oder Server)
+        from . import missions
+        bg.append(asyncio.create_task(missions.run_forever()))
     names = await mcp.start_all()
     if names:
         log.info("MCP-Server aktiv: %s", ", ".join(names))
@@ -373,6 +377,31 @@ async def status() -> dict[str, Any]:
         "speech": speech.capabilities(),
         "calls": __import__("vision.telephony", fromlist=["status_info"]).status_info(),
     }
+
+
+# ------------------------------------------------------------------------- Aufträge & Team
+@app.get("/api/missions")
+async def missions_overview() -> dict[str, Any]:
+    from . import missions, team
+    s = store()
+    items = [{**m, "when": missions.describe_schedule(m["schedule"])} for m in s.missions()]
+    log_ = s.worklog(limit=40)
+    waiting = [e for e in log_ if e["level"] == "approval"]
+    return {"missions": items, "log": log_, "waiting": waiting,
+            "team": [{"name": x.name, "description": x.description, "custom": x.custom} for x in team.team().values()],
+            "quiet": missions.quiet_now()}
+
+
+@app.post("/api/missions/{mid}")
+async def mission_action(mid: int, body: dict[str, Any]) -> dict[str, str]:
+    from .missions import change_mission
+    return {"result": change_mission(mid, str(body.get("action", "")))}
+
+
+@app.post("/api/approvals/{eid}")
+async def approval_answer(eid: int, body: dict[str, Any]) -> dict[str, str]:
+    from .missions import answer_approval
+    return {"result": await answer_approval(eid, bool(body.get("yes")))}
 
 
 def t_(key: str) -> str:

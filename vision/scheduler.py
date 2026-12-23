@@ -5,8 +5,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
-from typing import Any, Awaitable, Callable
+from typing import Any
 
 from .memory import store
 
@@ -78,7 +79,13 @@ async def _briefing_loop() -> None:
         if now.strftime("%H:%M") == at and last != now.strftime("%Y-%m-%d"):
             last = now.strftime("%Y-%m-%d")
             from .i18n import t
-            text, _ = await ask(t("briefing_prompt"), channel="chat")
+            prompt = t("briefing_prompt")
+            done = [e for e in store().worklog(limit=30)
+                    if e["ts"] > now.timestamp() - 86400 and e["level"] in {"report", "urgent", "approved"}]
+            if done:
+                prompt += "\n\n" + t("worklog_head") + "\n" + "\n".join(f"- {e['title']}: {e['text'][:300]}"
+                                                                         for e in reversed(done))
+            text, _ = await ask(prompt, channel="chat")
             await notify({"type": "briefing", "title": t("morning"), "text": text})
         await asyncio.sleep(20)
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import Any
 
 import httpx
@@ -89,6 +90,11 @@ async def run_bot() -> None:
                     if not text:
                         await send(chat, "Sprachnachrichten brauchen: pip install 'vision-assistant[voice]'")
                         continue
+                ap = re.match(r"^\s*/?(ja|yes|ok|nein|no)\s+#?(\d+)\s*$", text or "", re.I)
+                if ap:  # Freigabe für einen Auftrag: „ja 7“
+                    from .missions import answer_approval
+                    await send(chat, await answer_approval(int(ap.group(2)), ap.group(1).lower() in {"ja", "yes", "ok"}))
+                    continue
                 if text.strip() == "/new":
                     conv.pop(chat, None)
                     await send(chat, "Neues Gespräch.")

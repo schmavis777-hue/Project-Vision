@@ -206,6 +206,29 @@ Oder beim Einrichtungsassistenten (`Setup-Vision.cmd`) bei „PC-Code“ einfüg
 
 **Sicherheit:** Der PC verbindet sich verschlüsselt und prüft den Fingerabdruck des Laptop-Zertifikats (Certificate Pinning). Ohne den geheimen Code kommt niemand an Vision heran. Aktionen mit Folgen werden weiterhin bestätigt, bevor sie am PC ausgeführt werden.
 
+## 🤖 Wie Jarvis: Vision arbeitet selbstständig
+
+Vision wartet nicht nur auf Fragen. Es erledigt Dinge von selbst, hat ein Team und ruft dich an, wenn es dein Okay braucht.
+
+**Aufträge** – sag es einfach:
+* „Prüf jeden Morgen um 7 meine Mails, fass Wichtiges zusammen und entwirf Antworten.“
+* „Schau jede Stunde, ob mein Shop erreichbar ist. Wenn nicht, ruf mich sofort an.“
+* „Werktags um 17:30 einen kurzen Tagesbericht.“
+
+Vision legt daraus einen Auftrag an und erledigt ihn nach Zeitplan, auch nachts. Danach entscheidet es selbst: **still** (nichts Neues), **melden** (Nachricht im HUD, auf dem Handy und per Telegram) oder **dringend** (Anruf). Im Morgen-Briefing erzählt Vision, was das Team über Nacht erledigt hat.
+
+**Braucht dein Ja.** Will ein Auftrag etwas mit Folgen tun (Mail senden, Datei schreiben …), ruft Vision dich an: *„Für den Auftrag Mails sichten brauche ich dein Okay: E-Mail an Lea senden … Soll ich das machen?“* Sagst du „ja“, wird es erledigt. Ohne Telefon: Knöpfe im HUD unter **Aufträge** oder per Telegram „ja 7“. Ohne dein Ja passiert nichts.
+
+**Das Team.** Für grössere Aufgaben gibt Vision Teilaufgaben an Spezialisten weiter, die parallel arbeiten und sich **ein Gedächtnis** teilen: `recherche`, `post` (Mails & Termine), `schreiber`, `analyst`. Eigene Spezialisten: eine Datei `~/.vision/agents/NAME.md` mit Beschreibung, Werkzeugen und Rolle (Beispiel in [`vision/team.py`](vision/team.py)). Spezialisten bereiten nur vor – handeln tut Vision, mit deinem Ja.
+
+**Herzschlag.** Mit `VISION_HEARTBEAT_MINUTES=30` geht Vision alle 30 Minuten deine Checkliste `~/.vision/HEARTBEAT.md` durch (Mails, Termine, was du willst) und meldet sich nur, wenn etwas wichtig ist.
+
+**Ruhezeit.** `VISION_QUIET_HOURS=22-7`: Nachts ruft Vision nicht von selbst an (Nachrichten kommen trotzdem). Ein ausdrückliches „Ruf mich um 6 an“ gilt immer. Kostenbremse: höchstens 60 Auftrags-Läufe pro Tag (`VISION_MISSIONS_PER_DAY`).
+
+<img src="docs/screenshots/auftraege.png" alt="Aufträge, Freigabe und Team im HUD" width="800">
+
+**Am besten auf dem Server-Laptop** – dann arbeitet Vision rund um die Uhr, auch wenn der PC aus ist.
+
 ## 📞 Vision anrufen – wie Jarvis
 
 Zwei Arten, mit Vision zu telefonieren:

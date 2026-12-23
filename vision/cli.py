@@ -320,6 +320,19 @@ def cmd_setup(args: argparse.Namespace) -> None:
                 print(c("  ✓ " + L("Gekoppelt mit", "Paired with") + f" {res['url']}", "green"))
             except Exception as exc:  # noqa: BLE001
                 print(c(f"  ✗ {exc}", "red"))
+    print(c("\n  " + L("Selbstständig arbeiten – wie Jarvis", "Working on its own – like Jarvis"), "bold"))
+    print(c("  " + L("Herzschlag: Vision prüft regelmässig Mails, Termine & deine Checkliste (~/.vision/HEARTBEAT.md)",
+                     "Heartbeat: Vision regularly checks mail, calendar & your checklist (~/.vision/HEARTBEAT.md)"), "dim"))
+    print(c("  " + L("und meldet sich nur, wenn etwas wichtig ist. Kostet pro Prüfung eine KI-Anfrage.",
+                     "and only speaks up when something matters. Costs one AI request per check."), "dim"))
+    hb = input("  " + L("Alle wie viele Minuten? (0 = aus, Empfehlung 30) ", "Every how many minutes? (0 = off, recommended 30) ")
+               + f"[{env.get('VISION_HEARTBEAT_MINUTES', '0')}]: ").strip()
+    if hb.isdigit():
+        env["VISION_HEARTBEAT_MINUTES"] = hb
+    ask_val("VISION_QUIET_HOURS", L("Ruhezeit – da ruft Vision nicht von selbst an (z. B. 22-7)",
+                                    "Quiet hours – Vision won't call on its own (e.g. 22-7)"))
+    env.setdefault("VISION_QUIET_HOURS", "22-7")
+
     print(c("\n  " + L("Telefon – Vision anrufen und von Vision angerufen werden (optional, Twilio)",
                         "Phone – call Vision and get called by Vision (optional, Twilio)"), "bold"))
     print(c("  " + L("Konto: https://www.twilio.com/try-twilio  →  Nummer kaufen  →  Account SID + Auth Token kopieren.",

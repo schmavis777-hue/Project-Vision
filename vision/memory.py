@@ -63,6 +63,26 @@ CREATE TABLE IF NOT EXISTS reminders (
     done INTEGER NOT NULL DEFAULT 0,
     created REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS missions (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    task TEXT NOT NULL,
+    schedule TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'mission',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    next_run REAL NOT NULL DEFAULT 0,
+    last_run REAL NOT NULL DEFAULT 0,
+    created REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS worklog (
+    id INTEGER PRIMARY KEY,
+    ts REAL NOT NULL,
+    source TEXT NOT NULL,
+    title TEXT NOT NULL,
+    text TEXT NOT NULL,
+    level TEXT NOT NULL DEFAULT 'report',
+    conv TEXT
+);
 CREATE TABLE IF NOT EXISTS pending (
     conv_id TEXT PRIMARY KEY,
     data TEXT NOT NULL,
@@ -193,7 +213,7 @@ class Store:
 
     def conversations(self, limit: int = 50) -> list[dict[str, Any]]:
         return [dict(r) for r in self._q(
-            "SELECT id, title, updated FROM conversations ORDER BY updated DESC LIMIT ?", (limit,))]
+            "SELECT id, title, updated FROM conversations WHERE id NOT LIKE 'mission-%' ORDER BY updated DESC LIMIT ?", (limit,))]
 
     def delete_conversation(self, cid: str) -> None:
         self._q("DELETE FROM messages WHERE conv_id=?", (cid,))
@@ -218,6 +238,52 @@ class Store:
         return json.loads(rows[0]["data"])
 
     # ------------------------------------------------------------------ Erinnerungen
+    # --------------------------------------------------------------- Aufträge
+    def add_mission(self, title: str, task: str, schedule: str, next_run: float, kind: str = "mission") -> int:
+        return self._x("INSERT INTO missions(title, task, schedule, kind, next_run, created) VALUES (?,?,?,?,?,?)",
+                       (title, task, schedule, kind, next_run, time.time()))[0]
+
+    def missions(self, enabled_only: bool = False) -> list[dict[str, Any]]:
+        sql = "SELECT * FROM missions" + (" WHERE enabled=1" if enabled_only else "") + " ORDER BY id"
+        return [dict(r) for r in self._q(sql)]
+
+    def mission(self, mid: int) -> dict[str, Any] | None:
+        rows = self._q("SELECT * FROM missions WHERE id=?", (mid,))
+        return dict(rows[0]) if rows else None
+
+    def update_mission(self, mid: int, **fields: Any) -> None:
+        allowed = {k: v for k, v in fields.items() if k in {"title", "task", "schedule", "enabled", "next_run", "last_run"}}
+        if allowed:
+            sets = ", ".join(f"{k}=?" for k in allowed)
+            self._q(f"UPDATE missions SET {sets} WHERE id=?", (*allowed.values(), mid))
+
+    def mission_ran(self, mid: int) -> None:
+        self._q("UPDATE missions SET last_run=? WHERE id=?", (time.time(), mid))
+
+    def delete_mission(self, mid: int) -> bool:
+        return self._x("DELETE FROM missions WHERE id=?", (mid,))[1] > 0
+
+    def log_work(self, source: str, title: str, text: str, level: str = "report", conv: str | None = None) -> int:
+        return self._x("INSERT INTO worklog(ts, source, title, text, level, conv) VALUES (?,?,?,?,?,?)",
+                       (time.time(), source, title, text, level, conv))[0]
+
+    def worklog(self, source: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        if source:
+            rows = self._q("SELECT * FROM worklog WHERE source=? ORDER BY id DESC LIMIT ?", (source, limit))
+        else:
+            rows = self._q("SELECT * FROM worklog ORDER BY id DESC LIMIT ?", (limit,))
+        return [dict(r) for r in rows]
+
+    def work_entry(self, eid: int) -> dict[str, Any] | None:
+        rows = self._q("SELECT * FROM worklog WHERE id=?", (eid,))
+        return dict(rows[0]) if rows else None
+
+    def update_work(self, eid: int, level: str) -> None:
+        self._q("UPDATE worklog SET level=? WHERE id=?", (level, eid))
+
+    def set_title(self, cid: str, title: str) -> None:
+        self._q("UPDATE conversations SET title=? WHERE id=?", (title, cid))
+
     def add_reminder(self, text: str, due: float, repeat: str = "", call: bool = False) -> int:
         return self._x("INSERT INTO reminders(text, due, repeat, created, call) VALUES (?,?,?,?,?)",
                        (text, due, repeat, time.time(), int(call)))[0]

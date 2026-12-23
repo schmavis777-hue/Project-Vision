@@ -68,6 +68,8 @@ def system_prompt(user_text: str, channel: str, summary: str) -> str:
     lines += ["", t("rules"), t("voice_rule") if channel in ("voice", "phone") else t("chat_rule")]
     if channel == "phone":
         lines.append(t("phone_rule"))
+    if channel == "mission":
+        lines.append(t("mission_rule"))
     if facts:
         lines += ["", t("facts_head"), *facts]
     if summary:
@@ -193,7 +195,8 @@ class Agent:
         text = (text or "").strip()
 
         # 1) Ausstehende Bestätigung
-        pending = s.get_pending(cid)
+        # Aufträge warten bis zu 3 Tage auf dein Ja, normale Gespräche 5 Minuten
+        pending = s.get_pending(cid, max_age=3 * 86400 if cid.startswith("mission-") else 300)
         if pending:
             s.set_pending(cid, None)
             if is_yes(text):

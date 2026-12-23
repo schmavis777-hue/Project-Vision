@@ -150,6 +150,27 @@ The script installs everything, asks for your API keys and sets up a **system se
 
 **Security:** the PC connects encrypted and checks the fingerprint of the laptop's certificate (certificate pinning). Without the secret code nobody can reach Vision. Actions with consequences are still confirmed before they run on the PC.
 
+## Like Jarvis: Vision works on its own
+
+Vision doesn't just wait for questions. It gets things done by itself, has a team and calls you when it needs your okay.
+
+**Jobs** – just say it:
+* "Check my mail every morning at 7, summarise what matters and draft replies."
+* "Check every hour whether my shop is online. If not, call me right away."
+* "A short daily report on weekdays at 17:30."
+
+Vision turns that into a job and runs it on schedule, even at night. Afterwards it decides: **quiet** (nothing new), **report** (message in the HUD, on your phone and on Telegram) or **urgent** (phone call). The morning briefing includes what the team did overnight.
+
+**Needs your yes.** If a job wants to do something with consequences (send an e-mail, write a file …), Vision calls you: *"For the job Check mail I need your okay: send an e-mail to Lea … Shall I do it?"* Say "yes" and it's done. Without a phone: buttons in the HUD under **Jobs**, or "yes 7" on Telegram. Nothing happens without your yes.
+
+**The team.** For bigger tasks Vision hands subtasks to specialists that work in parallel and share **one memory**: `recherche` (research), `post` (mail & calendar), `schreiber` (writer), `analyst`. Your own specialists: a file `~/.vision/agents/NAME.md` with description, tools and role (example in [`vision/team.py`](vision/team.py)). Specialists only prepare – Vision acts, with your yes.
+
+**Heartbeat.** With `VISION_HEARTBEAT_MINUTES=30` Vision goes through your checklist `~/.vision/HEARTBEAT.md` every 30 minutes (mail, calendar, whatever you want) and only speaks up when something matters.
+
+**Quiet hours.** `VISION_QUIET_HOURS=22-7`: Vision won't call on its own at night (messages still arrive). An explicit "call me at 6" always works. Cost limit: at most 60 job runs per day (`VISION_MISSIONS_PER_DAY`).
+
+**Best on the server laptop** – then Vision works around the clock, even when your PC is off.
+
 ## Call Vision – like Jarvis
 
 Two ways to talk to Vision on the phone:

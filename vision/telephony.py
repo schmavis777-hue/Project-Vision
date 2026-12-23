@@ -156,7 +156,7 @@ class Call:
 
 
 _calls: dict[str, Call] = {}
-_outbox: dict[str, str] = {}
+_outbox: dict[str, tuple[str, str | None]] = {}
 
 _BYE = re.compile(r"\b(tschüss|tschüs|tschau|ciao|auf wiederhören|auf wiedersehen|leg auf|auflegen|das war'?s|"
                   r"bye|goodbye|good bye|hang up|that'?s all|adieu|ade|uf wiederluege)\b", re.IGNORECASE)
@@ -322,10 +322,14 @@ async def outbound(request: Request, m: str = "") -> Response:
     form = await _form(request)
     if form is None:
         return _forbidden()
-    message = _outbox.pop(m, "")
+    message, conv = _outbox.pop(m, ("", None))
     if not message:
         return twiml("<Hangup/>")
-    call = _new_call(form.get("CallSid", secrets.token_hex(8)), authed=True)
+    sid = form.get("CallSid", secrets.token_hex(8))
+    if conv:  # Rückfrage eines Auftrags: „ja“ am Telefon geht direkt an diesen Auftrag
+        _calls[sid] = Call(sid=sid, conv=conv, authed=True)
+        return twiml('<Pause length="1"/>', gather(await speak(message)))
+    call = _new_call(sid, authed=True)
     from .memory import store
     store().add_message(call.conv, {"role": "assistant", "content": message})
     return twiml('<Pause length="1"/>', gather(await speak(message + " " + t("call_reply_q"))))
@@ -361,7 +365,7 @@ async def _twilio(method: str, path: str, data: dict[str, str] | None = None,
 _recent_calls: deque[float] = deque()
 
 
-async def call_owner(message: str) -> str:
+async def call_owner(message: str, conv_id: str | None = None) -> str:
     """Ruft den Besitzer an und sagt `message`. Danach kann er direkt antworten (wenn der Tunnel läuft)."""
     if not configured():
         return t("call_not_configured")
@@ -375,7 +379,7 @@ async def call_owner(message: str) -> str:
     base = public_url()
     if base and _running:
         mid = secrets.token_urlsafe(10)
-        _outbox[mid] = message
+        _outbox[mid] = (message, conv_id)
         data["Url"] = f"{base}/voice/outbound?m={mid}"
         data["StatusCallback"] = f"{base}/voice/status"
     else:  # ohne Tunnel: nur ansagen (zweimal), keine Antwort möglich
@@ -423,15 +427,19 @@ async def _on_event(event: dict[str, Any]) -> None:
     global _last_live_call
     if event.get("no_call"):
         return
+    from .missions import quiet_now
     kind = event.get("type")
     if kind == "reminder":
         pol = reminder_policy()
-        if pol == "all" or (pol == "marked" and event.get("call")):
+        # „Ruf mich um 6 an“ gilt immer – automatische Anrufe nicht in der Ruhezeit
+        if (pol == "marked" and event.get("call")) or (pol == "all" and (event.get("call") or not quiet_now())):
             await call_owner(t("call_reminder", v=event.get("text", "")))
     elif kind == "live" and event.get("urgent") and _e("VISION_CALL_ON_LIVE", "urgent") == "urgent":
-        if time.time() - _last_live_call > 900:
+        if time.time() - _last_live_call > 900 and not quiet_now():
             _last_live_call = time.time()
             await call_owner(t("call_live", v=event.get("text", "")))
+    elif kind == "mission" and event.get("urgent") and not quiet_now():
+        await call_owner(t("call_mission", m=event.get("title", "").lstrip("⚙ "), v=event.get("text", "")))
 
 
 # ---------------------------------------------------------------------------- Start

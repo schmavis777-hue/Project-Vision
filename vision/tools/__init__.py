@@ -140,6 +140,6 @@ def load_builtin() -> None:
         return
     _loaded = True
     from . import builtin, comms, office, pc, web  # noqa: F401  (registrieren sich selbst)
-    from .. import live  # noqa: F401
+    from .. import live, missions, team  # noqa: F401
     from .. import plugins
     plugins.load_plugins()

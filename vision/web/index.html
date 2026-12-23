@@ -209,7 +209,15 @@ body.chatting #hello,body.chatting #chips{display:none}
 #drawer{position:fixed;right:0;top:0;bottom:0;width:min(430px,100vw);background:#01090fef;backdrop-filter:blur(14px);
   border-left:1px solid var(--cdim);box-shadow:-20px 0 60px #000;transform:translateX(105%);transition:transform .3s;z-index:40;display:flex;flex-direction:column}
 #drawer.open{transform:none}
-.tabs{display:flex;gap:2px;padding:12px;border-bottom:1px solid var(--cfaint)}
+.tabs{display:flex;flex-wrap:wrap;gap:2px;padding:12px;border-bottom:1px solid var(--cfaint)}
+.item.wait{border-left-color:var(--amber,#ffb020);background:#ffb0200d}
+.item .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.item .acts button{font:600 10px var(--mono);letter-spacing:.14em;padding:6px 10px;border:1px solid var(--line);color:var(--c2)}
+.item .acts button.yes{background:var(--c);color:var(--deep);border-color:var(--c)}
+.item .acts button.no:hover{color:var(--red)}
+.item.off{opacity:.55}
+.lv{font:600 10px var(--mono);letter-spacing:.12em;padding:1px 6px;border:1px solid var(--cfaint);margin-right:6px}
+.lv.urgent,.lv.error{color:var(--red);border-color:var(--red)}.lv.approval{color:var(--amber,#ffb020)}
 .tabs button{padding:7px 10px;font:600 10px var(--hud);letter-spacing:.18em;color:var(--dim);text-transform:uppercase}
 .tabs button.on{color:var(--deep);background:var(--c)}
 #drawerBody{flex:1;overflow:auto;padding:14px}
@@ -351,6 +359,7 @@ label.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;
 
 <aside id="drawer">
   <div class="tabs">
+    <button data-tab="missions">Aufträge</button>
     <button data-tab="memory" class="on">Gedächtnis</button>
     <button data-tab="reminders">Termine</button>
     <button data-tab="status">System</button>
@@ -444,6 +453,13 @@ const EN = {
   "Anruf beendet": "Call ended", "Einfach reden – wie am Telefon. Du kannst mich jederzeit unterbrechen.":
     "Just talk – like on the phone. You can interrupt me at any time.", "Anruf-Modus": "Call mode",
   "Dieser Browser kann keine Sprache erkennen.": "This browser can't recognise speech.",
+  "Aufträge": "Jobs", "Wartet auf dein Ja": "Waiting for your yes", "▸ JA, MACHEN": "▸ YES, DO IT", "✕ NEIN": "✕ NO",
+  "▶ JETZT": "▶ NOW", "❚❚ PAUSE": "❚❚ PAUSE", "▶ AKTIV": "▶ RESUME", "Team": "Team", "Arbeitsprotokoll": "Work log",
+  "Noch keine Aufträge.": "No jobs yet.", "Noch nichts erledigt.": "Nothing done yet.", "Auftrag löschen?": "Delete job?",
+  "Vision erledigt das selbstständig – auch nachts. Sag z. B. „Prüf jeden Morgen um 7 meine Mails und melde nur Wichtiges“.":
+    "Vision does these on its own – even at night. Say e.g. “Check my mail every morning at 7 and only report what matters”.",
+  "BERICHT": "REPORT", "DRINGEND": "URGENT", "WARTET": "WAITING", "FREIGEGEBEN": "APPROVED", "ABGELEHNT": "DECLINED",
+  "FEHLER": "ERROR", "STILL": "QUIET",
 };
 const EN_RX = [
   [/^(\d+) Erinnerungen$/, "$1 memories"], [/^Werkzeuge \((\d+)\)$/, "Tools ($1)"], [/^(\d+) EINTR\.$/, "$1 ENTRIES"],
@@ -452,7 +468,7 @@ const EN_RX = [
   [/^LIVE-MODUS AN · alle (\d+)s$/, "LIVE MODE ON · every $1s"], [/^LIVE-MODUS AUS: /, "LIVE MODE OFF: "],
   [/^Ich schaue alle (\d+) Sekunden mit(?: – Fokus: (.*?))?\. Nach 60 Minuten schalte ich mich selbst ab\.$/,
     (m, s, g) => `I'm watching every ${s} seconds${g ? " – focus: " + g : ""}. I'll switch off by myself after 60 minutes.`],
-  [/^schnell: /, "fast: "], [/klug: /, "smart: "], [/Bilder: /, "images: "],
+  [/^schnell: /, "fast: "], [/ · zuletzt /, " · last "], [/klug: /, "smart: "], [/Bilder: /, "images: "],
 ];
 const EN_SUB = [["Nicht in der Liste? Ollama kommt immer zuletzt als Reserve.", "Ollama always comes last as the reserve."],
   ["automatisch gelernt", "learned automatically"], ["von dir", "added by you"], ["im Gespräch", "from chat"]];
@@ -1123,7 +1139,29 @@ document.querySelectorAll(".tabs button[data-tab]").forEach(b => b.onclick = () 
 const fmt = ts => new Date(ts*1000).toLocaleString(LOCALE, {weekday:"short", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
 async function renderTab(){
   const body = $("#drawerBody");
-  if (tab === "memory"){
+  if (tab === "missions"){
+    const d = await (await api("/api/missions")).json();
+    const lvl = {report: "BERICHT", urgent: "DRINGEND", approval: "WARTET", approved: "FREIGEGEBEN", declined: "ABGELEHNT", error: "FEHLER", quiet: "STILL"};
+    body.innerHTML =
+      (d.waiting.length ? `<h4>Wartet auf dein Ja</h4>` + d.waiting.map(e => `<div class="item wait"><span><b class="nt">${esc(e.title)}</b><small>${fmt(e.ts)}</small><span class="nt" style="display:block;margin-top:4px;white-space:pre-wrap">${esc(e.text)}</span>
+        <span class="acts"><button class="yes" data-ap="${e.id}" data-yes="1">▸ JA, MACHEN</button><button class="no" data-ap="${e.id}" data-yes="0">✕ NEIN</button></span></span></div>`).join("") : "") +
+      `<h4>Aufträge</h4><p style="color:var(--dim);font-size:13px;margin-top:-4px">Vision erledigt das selbstständig – auch nachts. Sag z. B. „Prüf jeden Morgen um 7 meine Mails und melde nur Wichtiges“.</p>` +
+      (d.missions.map(m => `<div class="item ${m.enabled ? "" : "off"}"><span><b class="nt">${esc(m.title)}</b><small>${esc(m.when)}${m.enabled && m.next_run ? " · " + fmt(m.next_run) : ""}${m.last_run ? " · zuletzt " + fmt(m.last_run) : ""}</small>
+        <span class="nt" style="display:block;font-size:13px;color:var(--dim);margin-top:3px">${esc(m.task.slice(0, 160))}</span>
+        <span class="acts"><button data-mid="${m.id}" data-act="run_now">▶ JETZT</button><button data-mid="${m.id}" data-act="${m.enabled ? "pause" : "resume"}">${m.enabled ? "❚❚ PAUSE" : "▶ AKTIV"}</button><button class="no" data-mid="${m.id}" data-act="delete">✕</button></span></span></div>`).join("") || "<p>Noch keine Aufträge.</p>") +
+      `<h4>Team</h4>` + d.team.map(x => `<span class="pill" title="${esc(x.description)}">${esc(x.name)}${x.custom ? " ★" : ""}</span>`).join("") +
+      `<h4>Arbeitsprotokoll</h4>` + (d.log.filter(e => e.level !== "quiet").slice(0, 25).map(e => `<div class="item"><span><small><span class="lv ${e.level}">${lvl[e.level] || e.level}</span>${fmt(e.ts)} · <span class="nt">${esc(e.title)}</span></small><span class="nt" style="display:block;font-size:13px;white-space:pre-wrap">${esc(e.text.slice(0, 600))}</span></span></div>`).join("") || "<p>Noch nichts erledigt.</p>");
+    body.querySelectorAll("[data-ap]").forEach(b => b.onclick = async () => {
+      b.closest(".acts").innerHTML = "<small>…</small>";
+      const r = await (await api(`/api/approvals/${b.dataset.ap}`, {method: "POST", body: JSON.stringify({yes: b.dataset.yes === "1"})})).json();
+      toast("⚙", r.result || ""); renderTab();
+    });
+    body.querySelectorAll("[data-mid]").forEach(b => b.onclick = async () => {
+      if (b.dataset.act === "delete" && !confirm(T("Auftrag löschen?"))) return;
+      const r = await (await api(`/api/missions/${b.dataset.mid}`, {method: "POST", body: JSON.stringify({action: b.dataset.act})})).json();
+      toast("⚙", r.result || ""); setTimeout(renderTab, b.dataset.act === "run_now" ? 1500 : 0);
+    });
+  } else if (tab === "memory"){
     const list = await (await api("/api/memory")).json();
     body.innerHTML = `<div class="field"><input id="memIn" placeholder="Etwas, das Vision sich merken soll …"><button id="memAdd">+</button></div>
       <h4>${list.length} Erinnerungen</h4>` + list.map(m => `<div class="item"><span><span class="nt">${esc(m.text)}</span><small>${m.kind === "auto" ? "automatisch gelernt" : m.kind === "manual" ? "von dir" : "im Gespräch"} · ${fmt(m.created)}</small></span><button data-id="${m.id}">✕</button></div>`).join("");
@@ -1188,6 +1226,7 @@ function listenEvents(){
     if (ev.type === "live_state"){ setLive(ev.on, ev.goal); if (!ev.on && ev.reason && ev.reason !== "vom Nutzer") act("LIVE-MODUS AUS: " + ev.reason, "w"); return; }
     if (ev.type === "live"){ Sfx.alert(); act("LIVE: " + (ev.text||""), "w"); toast("👁 " + (ev.title||"Vision · Live"), ev.text||"");
       if (speakOn || wake.on) say(ev.text||""); if (document.hidden && window.Notification?.permission === "granted") new Notification("Vision · Live", {body: ev.text, icon: "/icon.svg"}); return; }
+    if ((ev.type === "approval" || ev.type === "mission") && tab === "missions" && $("#drawer").classList.contains("open")) setTimeout(renderTab, 300);
     if (ev.type === "state" && ev.state === "said"){ act("SPRACHBEFEHL BEANTWORTET", "o"); toast("Vision", ev.label || ""); return; }
     if (ev.type === "state"){ if (!busy && !speaking) Orb.set(ev.state === "tool" ? "tool" : ev.state, ev.label ? ev.label.toLowerCase() : undefined);
       if (ev.label && !busy) act(`MODUL: ${ev.label}`, "w"); return; }

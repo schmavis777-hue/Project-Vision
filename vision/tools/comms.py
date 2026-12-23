@@ -275,3 +275,21 @@ async def send_to_phone(text: str) -> str:
         r = await c.post(f"https://api.telegram.org/bot{settings.telegram_token}/sendMessage",
                          json={"chat_id": settings.telegram_chat_id, "text": text[:4000]})
     return "Aufs Handy geschickt." if r.status_code == 200 else f"Fehler: {r.text[:200]}"
+
+
+# ---------------------------------------------------------------- Anruf (Twilio)
+def _calls_enabled() -> bool:
+    from .. import telephony
+    return telephony.configured()
+
+
+@tool(enabled=_calls_enabled, summary=lambda a: f"{L('Anruf', 'Phone call')}: {a.get('message', '')[:80]}")
+async def call_me(message: str) -> str:
+    """Ruft den Nutzer SOFORT auf seinem Handy an und sagt ihm `message`. Nur wenn er ausdrücklich angerufen
+    werden will („ruf mich an“). Für einen Anruf zu einer späteren Zeit: set_reminder mit call=true.
+
+    Args:
+        message: Was Vision am Telefon sagen soll (kurz, gesprochen)
+    """
+    from .. import telephony
+    return await telephony.call_owner(message)

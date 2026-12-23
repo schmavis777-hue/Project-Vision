@@ -131,7 +131,7 @@ def _parse_when(when: str) -> float:
 
 @tool(summary=lambda a: f"{L('Erinnerung', 'Reminder')}: {a.get('text')}")
 def set_reminder(text: str, when: str = "", in_minutes: float = 0,
-                 repeat: Literal["", "daily", "weekdays", "weekly"] = "") -> str:
+                 repeat: Literal["", "daily", "weekdays", "weekly"] = "", call: bool = False) -> str:
     """Stellt eine Erinnerung oder einen Timer. Vision meldet sich zur Zeit per Sprache/HUD/Telegram.
 
     Args:
@@ -139,6 +139,7 @@ def set_reminder(text: str, when: str = "", in_minutes: float = 0,
         when: Lokale Zeit als "YYYY-MM-DD HH:MM" (berechne sie aus dem aktuellen Datum) oder "HH:MM"
         in_minutes: Alternativ: in wie vielen Minuten (für Timer)
         repeat: Wiederholung: "", "daily", "weekdays" oder "weekly"
+        call: true, wenn der Nutzer dafür ANGERUFEN werden möchte ("ruf mich an", "weck mich per Anruf")
     """
     if in_minutes:
         due = time.time() + float(in_minutes) * 60
@@ -146,8 +147,9 @@ def set_reminder(text: str, when: str = "", in_minutes: float = 0,
         due = _parse_when(when)
     else:
         return "Fehler: 'when' oder 'in_minutes' angeben."
-    rid = store().add_reminder(text, due, repeat)
-    return f"Erinnerung #{rid} gestellt für {datetime.fromtimestamp(due):%a %d.%m. %H:%M}."
+    rid = store().add_reminder(text, due, repeat, call=call)
+    return (f"Erinnerung #{rid} gestellt für {datetime.fromtimestamp(due):%a %d.%m. %H:%M}."
+            + (" Vision ruft dann an." if call else ""))
 
 
 @tool

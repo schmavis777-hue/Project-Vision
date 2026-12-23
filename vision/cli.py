@@ -320,6 +320,33 @@ def cmd_setup(args: argparse.Namespace) -> None:
                 print(c("  ✓ " + L("Gekoppelt mit", "Paired with") + f" {res['url']}", "green"))
             except Exception as exc:  # noqa: BLE001
                 print(c(f"  ✗ {exc}", "red"))
+    print(c("\n  " + L("Telefon – Vision anrufen und von Vision angerufen werden (optional, Twilio)",
+                        "Phone – call Vision and get called by Vision (optional, Twilio)"), "bold"))
+    print(c("  " + L("Konto: https://www.twilio.com/try-twilio  →  Nummer kaufen  →  Account SID + Auth Token kopieren.",
+                     "Account: https://www.twilio.com/try-twilio  →  buy a number  →  copy Account SID + Auth Token."), "dim"))
+    want = input("  " + L("Telefon einrichten? [j/N]: ", "Set up phone calls? [y/N]: ")).strip().lower()
+    if want in yes - {""}:
+        ask_val("TWILIO_ACCOUNT_SID", "Account SID (AC…)")
+        ask_val("TWILIO_AUTH_TOKEN", "Auth Token", secret=True)
+        ask_val("TWILIO_NUMBER", L("Deine Twilio-Nummer (z. B. +41 44 …)", "Your Twilio number (e.g. +1 415 …)"))
+        ask_val("VISION_CALL_OWNER", L("DEINE Handynummer (nur diese darf Vision anrufen)",
+                                       "YOUR mobile number (only this one may call Vision)"))
+        ask_val("VISION_CALL_PIN", L("PIN zusätzlich (leer = keine; empfohlen, 4–6 Ziffern)",
+                                     "Extra PIN (empty = none; recommended, 4–6 digits)"), secret=True)
+        pol = input("  " + L("Bei Erinnerungen anrufen: [m]arkierte (wenn du „ruf mich an“ sagst) / [a]lle / [n]ie [m]: ",
+                             "Call for reminders: [m]arked (when you say “call me”) / [a]ll / [n]ever [m]: ")).strip().lower()
+        env["VISION_CALL_REMINDERS"] = {"a": "all", "n": "off"}.get(pol[:1], "marked")
+        live = input("  " + L("Bei dringenden Live-Modus-Warnungen anrufen? [J/n]: ",
+                              "Call for urgent live mode warnings? [Y/n]: ")).strip().lower()
+        env["VISION_CALL_ON_LIVE"] = "urgent" if live in yes else "off"
+        from .tunnel import find_cloudflared
+        if not find_cloudflared():
+            print(c("  ! " + L("Damit du Vision ANRUFEN kannst, braucht es cloudflared (gratis):",
+                               "To be able to CALL Vision, cloudflared is needed (free):"), "yellow"))
+            print(c("    Windows:  winget install --id Cloudflare.cloudflared", "dim"))
+            print(c("    Debian:   " + L("wird von install-server.sh installiert", "installed by install-server.sh"), "dim"))
+            print(c("    macOS:    brew install cloudflared", "dim"))
+
     print(c("\n  " + L("Optional", "Optional"), "bold"))
     ask_val("TELEGRAM_BOT_TOKEN", L("Telegram-Bot-Token (von @BotFather)", "Telegram bot token (from @BotFather)"), secret=True)
     print(c("  " + L("E-Mail: Gmail, Outlook/Hotmail, GMX, web.de, Bluewin, iCloud, Yahoo, T-Online … werden erkannt.",
@@ -365,6 +392,31 @@ def cmd_setup(args: argparse.Namespace) -> None:
         print(c("  " + L("Autostart nicht möglich", "Autostart not possible") + f": {exc}", "yellow"))
     print("  " + L("Starte jetzt mit:", "Start now with:") + "  " + c("vision desktop", "bold") + "   "
           + L("(oder 'vision doctor' zum Prüfen)", "(or 'vision doctor' to check)") + "\n")
+
+
+def cmd_call(args: argparse.Namespace) -> None:
+    from . import telephony
+    from .tunnel import find_cloudflared
+    what = " ".join(args.what).strip() or "status"
+    info = telephony.status_info()
+    if what == "status":
+        if not info["configured"]:
+            print(c("  " + _L("Telefon ist nicht eingerichtet. Starte:  vision setup",
+                              "Phone calls are not set up. Run:  vision setup"), "yellow"))
+            return
+        print(c(f"\n  📞 {info['number']}", "green"))
+        print("  " + _L("Darf anrufen:", "Allowed caller:") + f" {', '.join(info['owner'])}"
+              + ("  (+ PIN)" if info["pin"] else ""))
+        print("  " + _L("Erinnerungen:", "Reminders:") + f" {info['reminders']}   Live: {info['live']}")
+        cf = find_cloudflared()
+        print("  cloudflared: " + (c("✓ " + cf, "green") if cf else c(_L("fehlt – nur Rückrufe möglich",
+                                                                          "missing – outgoing calls only"), "yellow")))
+        print(c("  " + _L("Die öffentliche Adresse wird beim Start von Vision automatisch bei Twilio eingetragen.",
+                          "The public address is set at Twilio automatically when Vision starts."), "dim") + "\n")
+        return
+    msg = _L("Hallo! Hier ist Vision. Der Test hat funktioniert.", "Hello! This is Vision. The test worked.") \
+        if what == "test" else what
+    print(asyncio.run(telephony.call_owner(msg)))
 
 
 # ------------------------------------------------------------------------------ doctor
@@ -431,6 +483,8 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("disconnect", help="Kopplung mit dem Vision-Server aufheben")
     p_phone = sub.add_parser("phone", help="Handy-Zugang: on/off/status/neu (zeigt QR-Code)")
     p_phone.add_argument("mode", choices=["on", "off", "status", "neu"], nargs="?", default="status")
+    p_call = sub.add_parser("call", help="Telefon: status, test (Vision ruft dich an) oder eine Nachricht")
+    p_call.add_argument("what", nargs="*", default=["status"])
     p_auto = sub.add_parser("autostart", help="mit dem PC starten: on/off/status")
     p_auto.add_argument("mode", choices=["on", "off", "status"], nargs="?", default="status")
     p_auto.add_argument("--voice", action="store_true", dest="auto_voice")
@@ -493,6 +547,8 @@ def main(argv: list[str] | None = None) -> None:
             autostart.set_enabled(args.mode == "on", voice=args.auto_voice)
         on = autostart.is_enabled()
         print(c("✓ Vision startet mit dem PC (Widget + Tray)." if on else "Autostart ist aus.", "green" if on else "dim"))
+    elif args.cmd == "call":
+        cmd_call(args)
     elif args.cmd == "voice":
         from . import tools
         from .voice import main as voice_main

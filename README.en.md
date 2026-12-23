@@ -150,6 +150,43 @@ The script installs everything, asks for your API keys and sets up a **system se
 
 **Security:** the PC connects encrypted and checks the fingerprint of the laptop's certificate (certificate pinning). Without the secret code nobody can reach Vision. Actions with consequences are still confirmed before they run on the PC.
 
+## Call Vision – like Jarvis
+
+Two ways to talk to Vision on the phone:
+
+**1. Call mode in the app (free).** In the HUD or the phone app, tap the green 📞 button at the top. Then just talk like on a phone call: Vision listens, answers with its voice and automatically listens again. **Interrupt** Vision at any time by simply starting to speak. Works wherever the app works (at home on Wi-Fi, on the go with [Tailscale](https://tailscale.com)).
+
+<img src="docs/screenshots/en/call.png" alt="Call mode in the HUD" width="800">
+
+**2. A real phone number (Twilio, a few dollars a month).** Vision gets its own number. Call it from your phone – no internet, no app needed – and talk to Vision with all its tools. And **Vision calls you**:
+
+* for reminders – "Call me tomorrow at 7, I need to catch the train" (or for *all* reminders, configurable),
+* for urgent live mode warnings (e.g. a phishing page, data about to be lost),
+* right away when you say "call me" or tap **TO MY PHONE** in call mode.
+
+### Set up the phone number (about 15 minutes)
+
+1. Create an account at [twilio.com/try-twilio](https://www.twilio.com/try-twilio) (trial credit included).
+2. **Buy a number:** Console → *Phone Numbers* → *Buy a number*. A US local number is about $1.15/month and available instantly. Many European numbers (Switzerland, Germany …) need ID + proof of address once ("Regulatory Bundle").
+3. Copy **Account SID** and **Auth Token** from the console home page.
+4. Run `Setup-Vision.cmd` (on the server laptop: `sudo -u YOURNAME vision setup`) → answer `y` at **Phone** and enter the SID, token, Twilio number and **your** mobile number. A PIN is recommended.
+5. Restart Vision. Done – Vision registers its address at Twilio by itself.
+6. Test: `vision call test` → your phone rings. Then call the Twilio number.
+
+Twilio needs a public address to reach Vision. Vision uses **cloudflared** for that (free, no account, no router settings; `install-server.sh` installs it, on Windows: `winget install Cloudflare.cloudflared`). The address changes on every restart – Vision updates the Twilio number automatically. With your own domain you can use a fixed Cloudflare tunnel and set `VISION_PUBLIC_URL=https://vision.your-domain.com`. Without cloudflared Vision can still **call you** (announcement only) but can't be called.
+
+**Best on the server laptop**, so Vision can be reached around the clock.
+
+**Security:** only your own number is accepted; everyone else hears "This number is private". Every request must be signed by Twilio. Because caller IDs can be faked, there's an optional **PIN** (keypad). The tunnel only points to a tiny phone server (port 8767) – the HUD, phone app and memory are not reachable from outside. Risky actions still ask for your "yes". At most 4 outgoing calls per hour (`VISION_CALL_MAX_PER_HOUR`).
+
+| Setting in `.env` | Meaning |
+|---|---|
+| `VISION_CALL_REMINDERS=marked` | `marked` = only when you say "call me" · `all` = every reminder · `off` |
+| `VISION_CALL_ON_LIVE=urgent` | call for urgent live mode warnings (`off` = never) |
+| `VISION_CALL_PIN=` | PIN you type after calling |
+| `VISION_CALL_LANGUAGE=en-US` | speech recognition on the phone |
+| `VISION_CALL_TTS=edge` | `edge` = Vision's own voice · `twilio` = Twilio voice |
+
 ## Settings
 
 | What | Where |
@@ -201,6 +238,7 @@ vision autostart on    start with your PC
 vision phone on        connect your phone (shows the QR code)
 vision server          server mode (old laptop) – runs 24/7
 vision connect CODE    pair this PC with the server
+vision call            phone status · vision call test = Vision calls you
 ```
 
 ## Developers

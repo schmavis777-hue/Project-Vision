@@ -27,6 +27,14 @@ Write-Host "  ✓ Pakete installiert / packages installed" -ForegroundColor Gree
 # 3) Einrichtung (API-Keys, Name, Autostart)
 & $pip -m vision setup
 
+# 3b) Telefon eingerichtet? Dann cloudflared holen (damit man Vision anrufen kann)
+$envFile = Join-Path $env:USERPROFILE ".vision\.env"
+if ((Test-Path $envFile) -and (Select-String -Path $envFile -Pattern "^TWILIO_ACCOUNT_SID=" -Quiet) -and -not (Get-Command cloudflared -ErrorAction SilentlyContinue)) {
+    Write-Host "  Installiere cloudflared (für Anrufe / for phone calls) …"
+    try { winget install -e --id Cloudflare.cloudflared --accept-source-agreements --accept-package-agreements | Out-Null
+          Write-Host "  ✓ cloudflared" -ForegroundColor Green } catch { Write-Host "  ! cloudflared: winget install Cloudflare.cloudflared" -ForegroundColor Yellow }
+}
+
 # 4) Desktop-Verknüpfung
 $desktop = [Environment]::GetFolderPath("Desktop")
 $ws = New-Object -ComObject WScript.Shell

@@ -65,7 +65,9 @@ def system_prompt(user_text: str, channel: str, summary: str) -> str:
     pref = (settings.language or "auto").lower()
     lines.append(t("lang_fixed_en") if pref.startswith("en") else t("lang_fixed_de") if pref.startswith("de")
                  else t("lang_auto"))
-    lines += ["", t("rules"), t("voice_rule") if channel == "voice" else t("chat_rule")]
+    lines += ["", t("rules"), t("voice_rule") if channel in ("voice", "phone") else t("chat_rule")]
+    if channel == "phone":
+        lines.append(t("phone_rule"))
     if facts:
         lines += ["", t("facts_head"), *facts]
     if summary:
@@ -331,7 +333,7 @@ class Agent:
                     return "\n".join([head, *rest])
                 question = (t("approve_q") + "\n\n" + "\n\n".join(quote(x) for x in summaries)
                             + "\n\n" + t("approve_hint"))
-                if channel == "voice":
+                if channel in ("voice", "phone"):
                     question = t("approve_voice", v="; ".join(x.split("\n")[0] for x in summaries))
                 yield {"type": "approval", "summaries": summaries}
                 yield {"type": "token", "text": question}

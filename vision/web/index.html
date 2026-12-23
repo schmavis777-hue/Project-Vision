@@ -74,6 +74,25 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
 .icon-btn:hover{color:var(--c2);background:var(--cfaint)}
 .icon-btn.on{color:var(--deep);background:var(--c);box-shadow:0 0 14px var(--c)}
 #liveToggle.on{background:var(--red);box-shadow:0 0 16px var(--red);animation:livepulse 2s infinite}
+#callBtn.on{background:#3dffa0;color:var(--deep);box-shadow:0 0 16px #3dffa0}
+#callUI{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);z-index:60;width:min(460px,calc(100vw - 24px));
+  padding:16px 18px 14px;transition:transform .35s cubic-bezier(.2,.9,.3,1);text-align:center;
+  background:linear-gradient(180deg,#071c26f5,#03111af8)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 0 0 1px #3dffa055,0 18px 60px #000c,0 0 40px #3dffa022}
+#callUI.show{transform:translate(-50%,0)}
+#callUI .top{display:flex;justify-content:space-between;align-items:center;font:600 11px/1 var(--mono);letter-spacing:.2em;color:var(--dim)}
+#callUI .top b{color:#3dffa0;font-weight:600}
+#callUI .st{font:600 18px/1.2 var(--display);letter-spacing:.12em;color:var(--c2);margin:12px 0 6px;text-transform:uppercase}
+#callUI .heard{min-height:18px;max-height:38px;font-size:13px;line-height:1.4;color:var(--dim);overflow:hidden;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#callUI .bars{display:flex;gap:3px;justify-content:center;align-items:center;height:26px;margin:8px 0 12px}
+#callUI .bars i{width:4px;border-radius:2px;background:var(--c);height:4px;transition:height .08s}
+#callUI .btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+#callUI button{font:600 11px/1 var(--mono);letter-spacing:.16em;padding:11px 16px;border-radius:999px;border:1px solid var(--line);
+  color:var(--c2);background:#4fd8ff12;cursor:pointer}
+#callUI button.end{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 18px #ff4d6d88}
+#callUI button.muted{background:var(--amber,#ffb020);color:var(--deep)}
+#callUI button[hidden]{display:none}
 @keyframes livepulse{50%{box-shadow:0 0 4px var(--red)}}
 #roLive{animation:blink 1.6s steps(2) infinite}
 svg.i{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -249,6 +268,7 @@ label.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;
     <div class="tb">
       <button class="icon-btn" id="speakToggle" title="Antworten vorlesen"><svg class="i" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
       <button class="icon-btn" id="liveToggle" title="Live-Modus: Vision schaut auf deinen Bildschirm mit"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+      <button class="icon-btn" id="callBtn" title="Anruf-Modus: mit Vision reden wie am Telefon"><svg class="i" viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button>
       <button class="icon-btn" id="wakeToggle" title="Freihändig: auf „Vision“ hören"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
       <button class="icon-btn" id="openDrawer" title="Gedächtnis & System"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
     </div>
@@ -290,6 +310,17 @@ label.sw{display:flex;align-items:center;justify-content:space-between;gap:10px;
     </section>
     <input type="file" id="file" multiple hidden>
   </main>
+  <div id="callUI" class="holo" aria-live="polite">
+    <div class="top"><span>📞 ANRUF</span><b id="callTime">00:00</b></div>
+    <div class="st" id="callSt">verbinde …</div>
+    <div class="heard" id="callHeard"></div>
+    <div class="bars" id="callBars"></div>
+    <div class="btns">
+      <button id="callMute">MIKRO AUS</button>
+      <button id="callPhone" hidden title="Vision ruft dein Handy an (echte Telefonnummer)">AUFS HANDY</button>
+      <button id="callEnd" class="end">AUFLEGEN</button>
+    </div>
+  </div>
 
   <aside id="right" class="rail">
     <div class="holo">
@@ -406,6 +437,13 @@ const EN = {
   "Reihenfolge der KI-Anbieter (Fallback)": "AI provider order (fallback)", "Zuerst lokal (Privat-Modus)": "Local first (private mode)",
   "Lokales Ersatz-Modell (Ollama)": "Local fallback model (Ollama)", "SPEICHERN": "SAVE", "Gespeichert": "Saved",
   "Automatisch (wie ich schreibe)": "Automatic (as I write)",
+  "Anruf-Modus: mit Vision reden wie am Telefon": "Call mode: talk to Vision like on the phone", "📞 ANRUF": "📞 CALL",
+  "MIKRO AUS": "MIC OFF", "MIKRO AN": "MIC ON", "AUFS HANDY": "TO MY PHONE", "AUFLEGEN": "HANG UP", "verbinde …": "connecting …",
+  "ich höre zu …": "listening …", "ich denke nach …": "thinking …", "ich spreche …": "speaking …", "stumm": "muted",
+  "Vision ruft dein Handy an (echte Telefonnummer)": "Vision calls your phone (real phone number)",
+  "Anruf beendet": "Call ended", "Einfach reden – wie am Telefon. Du kannst mich jederzeit unterbrechen.":
+    "Just talk – like on the phone. You can interrupt me at any time.", "Anruf-Modus": "Call mode",
+  "Dieser Browser kann keine Sprache erkennen.": "This browser can't recognise speech.",
 };
 const EN_RX = [
   [/^(\d+) Erinnerungen$/, "$1 memories"], [/^Werkzeuge \((\d+)\)$/, "Tools ($1)"], [/^(\d+) EINTR\.$/, "$1 ENTRIES"],
@@ -879,6 +917,7 @@ const lang = LANG === "en" ? (navigator.language?.startsWith("en") ? navigator.l
 let recording = false, rec = null, mediaRec = null;
 
 async function micOnce(){
+  if (window.__callOn){ if (speaking) stopSpeaking(); return; }
   if (recording){ rec?.stop(); mediaRec?.stop(); return; }
   stopSpeaking(); wake.pause();
   if (SR){
@@ -914,7 +953,7 @@ const wake = (() => {
   let on = false, r = null, paused = false, followUntil = 0;
   const RX = /^\s*(hey |hallo |ok |okay )?(vision|visio|division|fission|wision)\b[\s,.!?]*/i;
   function start(){
-    if (!SR || !on || paused || r) return;
+    if (!SR || !on || paused || r || window.__callOn) return;
     r = new SR(); r.lang = lang; r.continuous = true; r.interimResults = false;
     r.onresult = e => {
       const t = e.results[e.results.length-1][0].transcript.trim();
@@ -938,6 +977,117 @@ const wake = (() => {
   };
 })();
 $("#wakeToggle").onclick = () => wake.toggle();
+
+/* ============================================================ Anruf-Modus (freihändiges Gespräch) */
+const Call = (() => {
+  let on = false, muted = false, t0 = 0, timer = null, sr = null, stream = null, actx = null, an = null, raf = null, rec = null;
+  const ui = $("#callUI"), st = $("#callSt"), heard = $("#callHeard"), bars = $("#callBars");
+  bars.innerHTML = "<i></i>".repeat(17);
+  const setSt = s => { st.textContent = T(s); };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  async function openMic(){
+    if (stream) return true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}});
+      actx = new (window.AudioContext || window.webkitAudioContext)(); an = actx.createAnalyser(); an.fftSize = 512;
+      actx.createMediaStreamSource(stream).connect(an); return true;
+    } catch { return false; }
+  }
+  function closeMic(){ cancelAnimationFrame(raf); raf = null; stream?.getTracks().forEach(t => t.stop()); stream = null; try { actx?.close(); } catch {} actx = null; an = null; }
+  function level(){
+    if (!an) return 0; const d = new Uint8Array(an.fftSize); an.getByteTimeDomainData(d);
+    let s = 0; for (const v of d){ const x = (v - 128) / 128; s += x * x; } return Math.sqrt(s / d.length);
+  }
+  function drawBars(l){ [...bars.children].forEach((b, i) => { const k = 1 - Math.abs(i - 8) / 9; b.style.height = Math.max(4, Math.min(26, l * 260 * k * (0.6 + Math.random() * 0.4))) + "px"; }); }
+  // Unterbrechen: während Vision spricht, hört das Mikro mit – sprichst du, verstummt Vision
+  function bargeIn(){
+    const started = performance.now(); let loud = 0;
+    const tick = () => {
+      if (!on || !speaking){ raf = null; return; }
+      const l = level(); drawBars(l);
+      if (performance.now() - started > 700 && l > 0.09){ loud += 16; if (loud > 320){ stopSpeaking(); raf = null; heard.textContent = ""; listen(); return; } } else loud = Math.max(0, loud - 8);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+  async function waitIdle(){ while (on && (busy || speaking || audioQ.length)){ if (speaking && !raf && !muted && await openMic()) bargeIn(); await sleep(150); } }
+  async function turn(text){
+    if (!on || !text.trim()) return listen();
+    heard.textContent = "„" + text + "“"; setSt("ich denke nach …");
+    const p = send(text, {voice: true});
+    await sleep(300); setSt("ich spreche …");
+    await p; await waitIdle();
+    if (on) listen();
+  }
+  async function listen(){
+    if (!on) return;
+    if (muted){ setSt("stumm"); return; }
+    setSt("ich höre zu …"); Orb.set("listening");
+    if (SR){
+      closeMic();  // manche Handys erlauben nur eine Mikrofon-Nutzung gleichzeitig
+      sr = new SR(); sr.lang = lang; sr.interimResults = true; sr.continuous = false;
+      let txt = "", gotAny = false;
+      sr.onresult = e => { txt = [...e.results].map(r => r[0].transcript).join(""); gotAny = true; heard.textContent = txt; drawBars(0.08); };
+      sr.onerror = e => { if (e.error === "not-allowed"){ toast(T("Anruf-Modus"), T("Kein Zugriff aufs Mikrofon.")); stop(); } };
+      sr.onend = () => { sr = null; drawBars(0); if (!on) return; if (gotAny && txt.trim()) turn(txt); else setTimeout(listen, 250); };
+      try { sr.start(); } catch { setTimeout(listen, 500); }
+      return;
+    }
+    // Ohne Browser-Spracherkennung: aufnehmen bis Pause, dann auf dem Server erkennen (faster-whisper)
+    if (!await openMic()){ toast(T("Anruf-Modus"), T("Kein Zugriff aufs Mikrofon.")); stop(); return; }
+    const chunks = []; rec = new MediaRecorder(stream); rec.ondataavailable = e => chunks.push(e.data);
+    let talking = false, quiet = 0, waited = 0, last = performance.now();
+    rec.onstop = async () => {
+      if (!on || !talking) return listen();
+      setSt("ich denke nach …");
+      const fd = new FormData(); fd.append("file", new Blob(chunks, {type: rec.mimeType}), "audio.webm");
+      const r = await api("/api/transcribe", {method: "POST", body: fd});
+      if (!r.ok){ toast(T("Anruf-Modus"), T("Dieser Browser kann keine Sprache erkennen.")); stop(); return; }
+      const {text} = await r.json(); turn(text || "");
+    };
+    rec.start(100);
+    const tick = () => {
+      if (!on || !rec || rec.state !== "recording") return;
+      const now = performance.now(), dt = now - last; last = now;
+      const l = level(); drawBars(l);
+      if (l > 0.035){ talking = true; quiet = 0; } else if (talking) quiet += dt; else waited += dt;
+      if ((talking && quiet > 1100) || (!talking && waited > 12000)){ rec.stop(); return; }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  function fmt(ms){ const s = Math.floor(ms / 1000); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); }
+  async function start(){
+    if (on) return;
+    if (!SR && !window.MediaRecorder){ toast(T("Anruf-Modus"), T("Dieser Browser kann keine Sprache erkennen.")); return; }
+    on = true; window.__callOn = true; muted = false; wake.pause(); setSpeak(true);
+    $("#callBtn").classList.add("on"); $("#callMute").textContent = T("MIKRO AUS"); $("#callMute").classList.remove("muted");
+    ui.classList.add("show"); heard.textContent = T("Einfach reden – wie am Telefon. Du kannst mich jederzeit unterbrechen.");
+    t0 = Date.now(); $("#callTime").textContent = "00:00"; timer = setInterval(() => $("#callTime").textContent = fmt(Date.now() - t0), 1000);
+    Sfx.send?.(); listen();
+  }
+  function stop(){
+    if (!on) return;
+    on = false; window.__callOn = false;
+    try { sr?.abort(); } catch {} sr = null; try { rec?.state === "recording" && rec.stop(); } catch {} rec = null;
+    closeMic(); stopSpeaking(); clearInterval(timer);
+    $("#callBtn").classList.remove("on"); ui.classList.remove("show"); Orb.set("idle"); wake.resume();
+    act(T("Anruf beendet") + " · " + fmt(Date.now() - t0));
+  }
+  function toggleMute(){
+    muted = !muted; const b = $("#callMute"); b.textContent = T(muted ? "MIKRO AN" : "MIKRO AUS"); b.classList.toggle("muted", muted);
+    if (muted){ try { sr?.abort(); } catch {} setSt("stumm"); } else if (!busy && !speaking) listen();
+  }
+  return { get on(){ return on; }, start, stop, toggle(){ on ? stop() : start(); }, toggleMute };
+})();
+$("#callBtn").onclick = () => Call.toggle();
+$("#callEnd").onclick = () => Call.stop();
+$("#callMute").onclick = () => Call.toggleMute();
+$("#callPhone").onclick = async () => {
+  const r = await api("/api/call", {method: "POST", body: JSON.stringify({})});
+  const j = await r.json().catch(() => ({})); Call.stop(); toast("📞", j.result || `HTTP ${r.status}`);
+};
+document.addEventListener("keydown", e => { if (e.key === "Escape" && Call.on) Call.stop(); });
 
 /* ============================================================ Gespräche */
 async function loadConvs(){
@@ -1162,6 +1312,7 @@ $("#toggleSide").onclick = () => $("#side").classList.toggle("show");
     $("#sProv").textContent = cloud.length ? cloud.join(" · ").toUpperCase() : "NUR LOKAL";
     $("#sProv").title = $("#sProv").textContent;
     $("#sTools").textContent = `${s.tools.length} AKTIV`;
+    if (s.calls?.configured) $("#callPhone").hidden = false;
     $("#roModel").textContent = (cloud[0] || "lokal").toUpperCase();
     $("#sModel").textContent = s.providers[0]?.fast || "--";
     const h = new Date().getHours();

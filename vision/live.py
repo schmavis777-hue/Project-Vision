@@ -148,7 +148,10 @@ class LiveWatcher:
         msg = str(result.get("nachricht") or "").strip()
         if result.get("melden") and msg and not self._duplicate(msg):
             self.hints.append(msg)
-            await scheduler.notify({"type": "live", "title": t("live_title"), "text": msg})
+            urgent = result.get("dringend")
+            if isinstance(urgent, str):
+                urgent = urgent.lower() in {"true", "ja", "yes"}
+            await scheduler.notify({"type": "live", "title": t("live_title"), "text": msg, "urgent": bool(urgent)})
             return msg
         return None
 
@@ -189,7 +192,10 @@ class LiveWatcher:
             "(Phishing, verdächtiger Link), eine Frist. Bei normalem Arbeiten, Lesen, Videos: melden=false.\n"
             f"Antworte NUR mit JSON, Texte auf {t('live_lang')}:\n"
             '{"zusammenfassung": "1 Satz: was gerade zu sehen ist", "melden": true|false, '
-            '"nachricht": "max. 2 kurze Sätze, direkt und konkret"}'
+            '"nachricht": "max. 2 kurze Sätze, direkt und konkret", '
+            '"dringend": true|false}\n'
+            "dringend=true NUR bei echter Gefahr oder Eile: Sicherheitsrisiko (Phishing, Betrug), Datenverlust droht, "
+            "kritischer Fehler bei laufender wichtiger Arbeit, Frist in den nächsten Minuten."
         )
         msgs = [{"role": "user", "content": [
             {"type": "text", "text": prompt},

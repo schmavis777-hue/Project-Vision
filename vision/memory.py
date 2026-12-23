@@ -85,6 +85,10 @@ class Store:
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.executescript(_SCHEMA)
+        try:  # neuere Spalte: Erinnerung per Anruf
+            self._db.execute("ALTER TABLE reminders ADD COLUMN call INTEGER NOT NULL DEFAULT 0")
+        except sqlite3.OperationalError:
+            pass
         self._db.commit()
 
     def _q(self, sql: str, args: tuple = ()) -> list[sqlite3.Row]:
@@ -214,9 +218,9 @@ class Store:
         return json.loads(rows[0]["data"])
 
     # ------------------------------------------------------------------ Erinnerungen
-    def add_reminder(self, text: str, due: float, repeat: str = "") -> int:
-        return self._x("INSERT INTO reminders(text, due, repeat, created) VALUES (?,?,?,?)",
-                       (text, due, repeat, time.time()))[0]
+    def add_reminder(self, text: str, due: float, repeat: str = "", call: bool = False) -> int:
+        return self._x("INSERT INTO reminders(text, due, repeat, created, call) VALUES (?,?,?,?,?)",
+                       (text, due, repeat, time.time(), int(call)))[0]
 
     def due_reminders(self, now: float | None = None) -> list[dict[str, Any]]:
         now = now or time.time()

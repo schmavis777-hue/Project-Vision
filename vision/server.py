@@ -51,6 +51,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         bg.append(asyncio.create_task(run_bot()))
     if phone.enabled():
         start_phone_server()
+    from . import telephony
+    from .remote import role
+    if telephony.configured() and role() != "client":
+        bg.append(asyncio.create_task(telephony.run()))
     yield
     for t in bg:
         t.cancel()
@@ -367,7 +371,20 @@ async def status() -> dict[str, Any]:
         "pc": __import__("vision.remote", fromlist=["hub"]).hub.info if __import__("vision.remote", fromlist=["hub"]).hub.connected() else None,
         "tools": [{"name": t.name, "risky": t.risky} for t in tools.active_tools()],
         "speech": speech.capabilities(),
+        "calls": __import__("vision.telephony", fromlist=["status_info"]).status_info(),
     }
+
+
+def t_(key: str) -> str:
+    from .i18n import t
+    return t(key)
+
+
+@app.post("/api/call")
+async def call_me_now(body: dict[str, Any]) -> dict[str, str]:
+    """„Ruf mich an“-Knopf: Vision ruft dein Handy an (Twilio)."""
+    from . import telephony
+    return {"result": await telephony.call_owner(str(body.get("message") or t_("call_greet")))}
 
 
 _weather_cache: dict[str, Any] = {"t": 0.0, "data": None}

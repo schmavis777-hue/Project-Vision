@@ -126,6 +126,37 @@ STRINGS: dict[str, dict[str, str]] = {
                               "Erinnerungen und eine motivierende Zeile. Kompakt.",
                         "en": "Create my short morning briefing: today's weather, my appointments today, open "
                               "reminders and one motivating line. Compact."},
+    # Telefon
+    "phone_rule": {
+        "de": "- Du TELEFONIERST gerade mit dem Nutzer. Er sieht keinen Bildschirm: fasse Ergebnisse gesprochen und "
+              "knapp zusammen, lies keine langen Listen vor. Für Bestätigungen soll er „ja“ oder „nein“ sagen.",
+        "en": "- You are on a PHONE CALL with the user. They cannot see a screen: summarise results briefly in spoken "
+              "form, never read out long lists. For confirmations they should say “yes” or “no”.",
+    },
+    "call_title": {"de": "📞 Anruf", "en": "📞 Phone call"},
+    "call_greet": {"de": "Hier ist Vision. Was kann ich für dich tun?", "en": "Vision here. What can I do for you?"},
+    "call_greet_name": {"de": "Hallo {n}, hier ist Vision. Was kann ich für dich tun?",
+                        "en": "Hello {n}, Vision here. What can I do for you?"},
+    "call_pin": {"de": "Bitte gib deine PIN ein.", "en": "Please enter your PIN."},
+    "call_pin_wrong": {"de": "Die PIN ist falsch. Auf Wiederhören.", "en": "Wrong PIN. Goodbye."},
+    "call_reject": {"de": "Diese Nummer ist privat. Auf Wiederhören.", "en": "This number is private. Goodbye."},
+    "call_still_there": {"de": "Bist du noch da?", "en": "Are you still there?"},
+    "call_bye": {"de": "Alles klar, bis später!", "en": "Alright, talk to you later!"},
+    "call_moment": {"de": "Moment, ich schaue nach.", "en": "One moment, let me check."},
+    "call_slow": {"de": "Das dauert länger. Ich schicke dir die Antwort als Nachricht. Noch etwas?",
+                  "en": "This is taking longer. I'll send you the answer as a message. Anything else?"},
+    "call_error": {"de": "Da ist etwas schiefgelaufen. Versuch es bitte nochmal.",
+                   "en": "Something went wrong. Please try again."},
+    "call_reply_q": {"de": "Möchtest du etwas dazu sagen?", "en": "Anything you'd like to add?"},
+    "call_reminder": {"de": "Hier ist Vision mit einer Erinnerung: {v}.", "en": "Vision here with a reminder: {v}."},
+    "call_live": {"de": "Hier ist Vision. Mir ist auf deinem Bildschirm etwas Dringendes aufgefallen: {v}",
+                  "en": "Vision here. I noticed something urgent on your screen: {v}"},
+    "call_not_configured": {"de": "Telefon ist nicht eingerichtet (vision setup → Telefon).",
+                            "en": "Phone calls are not set up (vision setup → phone)."},
+    "call_limit": {"de": "Anruf nicht gestartet: Limit von {n} Anrufen pro Stunde erreicht.",
+                   "en": "Call not started: limit of {n} calls per hour reached."},
+    "call_failed": {"de": "Anruf fehlgeschlagen: {e}", "en": "Call failed: {e}"},
+    "call_started": {"de": "Ich rufe dich jetzt an.", "en": "Calling you now."},
 }
 
 DAYS = {"de": ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],

@@ -206,6 +206,43 @@ Oder beim Einrichtungsassistenten (`Setup-Vision.cmd`) bei „PC-Code“ einfüg
 
 **Sicherheit:** Der PC verbindet sich verschlüsselt und prüft den Fingerabdruck des Laptop-Zertifikats (Certificate Pinning). Ohne den geheimen Code kommt niemand an Vision heran. Aktionen mit Folgen werden weiterhin bestätigt, bevor sie am PC ausgeführt werden.
 
+## 📞 Vision anrufen – wie Jarvis
+
+Zwei Arten, mit Vision zu telefonieren:
+
+**1. Anruf-Modus in der App (gratis).** Im HUD oder in der Handy-App oben auf den grünen 📞-Knopf tippen. Dann einfach reden wie am Telefon: Vision hört zu, antwortet mit seiner Stimme und hört danach automatisch wieder zu. Du kannst Vision jederzeit **unterbrechen**, indem du einfach losredest. Funktioniert überall, wo die App läuft (zu Hause im WLAN, unterwegs mit [Tailscale](https://tailscale.com)).
+
+<img src="docs/screenshots/anruf-handy.png" alt="Anruf-Modus auf dem Handy" width="280">
+
+**2. Echte Telefonnummer (Twilio, kostet ein paar Franken im Monat).** Vision bekommt eine eigene Nummer. Du rufst sie von deinem Handy an – auch ohne Internet, ohne App – und redest mit Vision. Vision kann alles wie sonst: Wetter, Mails vorlesen und schreiben, Termine, Erinnerungen, am PC Programme öffnen (mit „Ja“-Bestätigung). Und **Vision ruft dich an**:
+
+* bei Erinnerungen – „Ruf mich morgen um 7 an, ich muss zum Zug“ (oder bei *allen* Erinnerungen, einstellbar),
+* bei dringenden Warnungen im Live-Modus (z. B. Phishing-Seite, Datenverlust droht),
+* sofort, wenn du sagst „Ruf mich an“ oder im Anruf-Modus auf **AUFS HANDY** tippst.
+
+### Telefonnummer einrichten (ca. 15 Minuten)
+
+1. Konto bei [twilio.com/try-twilio](https://www.twilio.com/try-twilio) erstellen (Testguthaben inklusive).
+2. **Nummer kaufen:** Console → *Phone Numbers* → *Buy a number*. Eine Schweizer Nummer kostet etwa 1.15 $/Monat + 1 Rappen pro Minute, braucht aber einmal **Ausweis + Adressnachweis** („Regulatory Bundle“, Freigabe dauert ein paar Tage). Sofort und ohne Unterlagen geht eine US-Nummer – dann zahlst du aber Auslandsgespräche bei deinem Handy-Anbieter.
+3. Auf der Startseite der Console **Account SID** und **Auth Token** kopieren.
+4. `Setup-Vision.cmd` (bzw. auf dem Laptop `sudo -u DEINNAME vision setup`) → bei **Telefon** mit `j` antworten und SID, Token, Twilio-Nummer und **deine** Handynummer eintragen. PIN empfohlen.
+5. Vision neu starten. Fertig – Vision trägt seine Adresse selbst bei Twilio ein.
+6. Testen: `vision call test` → dein Handy klingelt. Dann die Twilio-Nummer anrufen.
+
+Damit Twilio Vision erreicht, braucht es eine öffentliche Adresse. Dafür nutzt Vision **cloudflared** (gratis, ohne Konto, ohne Router-Einstellungen; `install-server.sh` installiert es, unter Windows: `winget install Cloudflare.cloudflared`). Die Adresse ändert sich bei jedem Neustart – Vision aktualisiert die Twilio-Nummer automatisch. Wer eine eigene Domain hat, kann einen festen Cloudflare-Tunnel nehmen und `VISION_PUBLIC_URL=https://vision.deine-domain.ch` setzen. Ohne cloudflared kann Vision dich trotzdem **anrufen** (nur ansagen), aber nicht angerufen werden.
+
+**Am besten auf dem Server-Laptop**, dann ist Vision rund um die Uhr erreichbar.
+
+**Sicherheit:** Nur deine eigene Nummer wird angenommen, alle anderen hören „Diese Nummer ist privat“. Jede Anfrage muss von Twilio unterschrieben sein (Signaturprüfung). Weil Rufnummern gefälscht werden können, gibt es zusätzlich die **PIN** (Tastatur). Der Tunnel zeigt nur auf einen kleinen Telefon-Server (Port 8767) – HUD, Handy-App und Gedächtnis sind von aussen nicht erreichbar. Riskante Aktionen fragen wie immer nach deinem „Ja“. Höchstens 4 ausgehende Anrufe pro Stunde (`VISION_CALL_MAX_PER_HOUR`).
+
+| Einstellung in `.env` | Bedeutung |
+|---|---|
+| `VISION_CALL_REMINDERS=marked` | `marked` = nur wenn du „ruf mich an“ sagst · `all` = bei jeder Erinnerung · `off` |
+| `VISION_CALL_ON_LIVE=urgent` | bei dringenden Live-Modus-Warnungen anrufen (`off` = nie) |
+| `VISION_CALL_PIN=` | PIN, die du nach dem Anrufen eintippst |
+| `VISION_CALL_LANGUAGE=de-DE` | Spracherkennung am Telefon (z. B. `de-CH`, `en-US`) |
+| `VISION_CALL_TTS=edge` | `edge` = Visions eigene Stimme · `twilio` = Twilio-Stimme |
+
 ## 🎛️ Holografisches HUD
 
 Das HUD sieht aus wie ein Sci-Fi-Interface aus dem Kino: ein **rotierender Reaktor-Kern** in der Mitte, der auf jeden Zustand reagiert (cyan = bereit, grün = hört zu, bernstein = analysiert/arbeitet, pulsierend = spricht, rot = Störung), dazu Hex-Raster, Scanlinien, Eckwinkel-Rahmen und eine **Boot-Sequenz** beim Start.
@@ -307,6 +344,7 @@ vision autostart on    mit dem PC starten
 vision phone on        Handy verbinden (zeigt den QR-Code im Terminal)
 vision server          Server-Modus (alter Laptop) – läuft rund um die Uhr
 vision connect CODE    diesen PC mit dem Server koppeln
+vision call            Telefon-Status · vision call test = Vision ruft dich an
 ```
 
 Alle Einstellungen: siehe [`.env.example`](.env.example).

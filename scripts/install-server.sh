@@ -27,6 +27,18 @@ apt-get update -qq
 DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-venv python3-pip ffmpeg avahi-daemon ca-certificates curl >/dev/null
 ok "Systempakete"
 
+# cloudflared: damit Vision von aussen ANGERUFEN werden kann (Telefon, gratis, kein Konto nötig)
+if ! command -v cloudflared >/dev/null; then
+  ARCH="$(dpkg --print-architecture)"
+  if curl -fsSL -o /tmp/cloudflared.deb "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${ARCH}.deb" \
+     && dpkg -i /tmp/cloudflared.deb >/dev/null; then
+    ok "cloudflared (für Telefon / for phone calls)"
+  else
+    warn "cloudflared nicht installiert – Vision kann dich anrufen, aber nicht angerufen werden"
+  fi
+  rm -f /tmp/cloudflared.deb
+fi
+
 # ---------------------------------------------------------------- 2) Benutzer + Programm
 if ! id "$RUN_USER" &>/dev/null; then
   useradd --system --create-home --shell /usr/sbin/nologin "$RUN_USER"
@@ -108,6 +120,7 @@ sudo -u "$RUN_USER" -H env VISION_ROLE=server "$APP/.venv/bin/vision" server cod
 IP=$(hostname -I | awk '{print $1}')
 echo -e "\n${B}💻 PC koppeln / pair your PC:${N} am PC eingeben / run on your PC:  ${C}vision connect <PC-Code von oben>${N}"
 echo -e "${B}📱 Handy / phone:${N} QR-Code oben scannen / scan the QR code above"
+echo -e "${B}📞 Telefon / phone calls:${N} ${C}sudo -u $RUN_USER vision call${N}  (Status)  ·  ${C}sudo -u $RUN_USER vision call test${N}  (Vision ruft dich an)"
 echo -e "\nNützlich / useful:"
 echo -e "  Status:          ${C}systemctl status vision${N}"
 echo -e "  Log:             ${C}journalctl -u vision -f${N}"

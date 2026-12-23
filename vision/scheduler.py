@@ -57,7 +57,8 @@ async def tick() -> int:
     s = store()
     for r in s.due_reminders():
         from .i18n import t
-        await notify({"type": "reminder", "title": t("reminder"), "text": r["text"], "id": r["id"]})
+        await notify({"type": "reminder", "title": t("reminder"), "text": r["text"], "id": r["id"],
+                      "call": bool(r.get("call"))})
         nxt = _next_due(r["due"], r["repeat"])
         while nxt and nxt <= datetime.now().timestamp():
             nxt = _next_due(nxt, r["repeat"])

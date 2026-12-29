@@ -150,6 +150,20 @@ The script installs everything, asks for your API keys and sets up a **system se
 
 **Security:** the PC connects encrypted and checks the fingerprint of the laptop's certificate (certificate pinning). Without the secret code nobody can reach Vision. Actions with consequences are still confirmed before they run on the PC.
 
+## Vision for Android (test version)
+
+A real Android app – rebuilt from OpenUltron's Android test version, but easier to build and with more inside:
+
+* **Thinks anywhere:** linked to your PC or laptop server (same AI, tools, jobs), otherwise with free keys (Groq, Google, NVIDIA, OpenRouter …) or fully offline with **Gemma on the phone**. If one fails, the next takes over.
+* **Instant commands without AI:** open apps, alarms, timers, reminders, flashlight, volume, music, battery, weather, morning brief.
+* **Messages:** "Read my notifications", "Reply to Lea that I'm on my way" – sent only after your yes.
+* **Pilot:** taps and types in other apps for you. **Teach:** show it once, then it repeats without AI.
+* **Camera**, **routines**, **conversation mode**, wake word "Vision", several chats, English/German, in-app updates.
+
+<img src="docs/screenshots/en/android-home.png" alt="Vision on Android" width="230"> <img src="docs/screenshots/en/android-chat.png" alt="Instant commands" width="230">
+
+**Install:** open the newest `Vision-…-arm64.apk` from the [releases](https://github.com/schmavis777-hue/Project-Vision/releases) on your phone. Step by step: **[Android guide](docs/android.en.md)**. GitHub builds the APK automatically on every change.
+
 ## Like Jarvis: Vision works on its own
 
 Vision doesn't just wait for questions. It gets things done by itself, has a team and calls you when it needs your okay.

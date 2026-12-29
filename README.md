@@ -206,6 +206,20 @@ Oder beim Einrichtungsassistenten (`Setup-Vision.cmd`) bei „PC-Code“ einfüg
 
 **Sicherheit:** Der PC verbindet sich verschlüsselt und prüft den Fingerabdruck des Laptop-Zertifikats (Certificate Pinning). Ohne den geheimen Code kommt niemand an Vision heran. Aktionen mit Folgen werden weiterhin bestätigt, bevor sie am PC ausgeführt werden.
 
+## 📱 Vision für Android (Testversion)
+
+Eine echte Android-App – nachgebaut nach der Android-Testversion von OpenUltron, aber einfacher zu bauen und mit mehr drin:
+
+* **Denkt überall:** gekoppelt mit deinem PC oder Laptop-Server (gleiche KI, Werkzeuge, Aufträge), sonst mit Gratis-Schlüsseln (Groq, Google, NVIDIA, OpenRouter …) oder ganz offline mit **Gemma auf dem Handy**. Fällt einer aus, springt der nächste ein.
+* **Sofortbefehle ohne KI:** Apps öffnen, Wecker, Timer, Erinnerungen, Taschenlampe, Lautstärke, Musik, Akku, Wetter, Morgenbriefing.
+* **Nachrichten:** „Lies meine Benachrichtigungen“, „Antworte Lea, dass ich unterwegs bin“ – gesendet wird erst nach deinem Ja.
+* **Pilot:** tippt und schreibt in anderen Apps für dich. **Beibringen:** einmal vormachen, danach ohne KI wiederholen.
+* **Kamera**, **Routinen**, **Gesprächsmodus**, „Vision“-Wort, mehrere Chats, Deutsch/Englisch, Updates in der App.
+
+<img src="docs/screenshots/android-home.png" alt="Vision auf Android" width="230"> <img src="docs/screenshots/android-chat.png" alt="Sofortbefehle" width="230">
+
+**Installieren:** auf dem Handy die neuste `Vision-…-arm64.apk` von den [Releases](https://github.com/schmavis777-hue/Project-Vision/releases) öffnen. Schritt für Schritt: **[Anleitung für Android](docs/android.md)**. Die APK baut GitHub bei jeder Änderung automatisch.
+
 ## 🤖 Wie Jarvis: Vision arbeitet selbstständig
 
 Vision wartet nicht nur auf Fragen. Es erledigt Dinge von selbst, hat ein Team und ruft dich an, wenn es dein Okay braucht.

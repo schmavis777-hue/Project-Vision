@@ -1,0 +1,59 @@
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      VERSION: 0.1.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: App-Logik testen
+        run: node --test android/web-tests/ 2>&1 | tee test.log; exit ${PIPESTATUS[0]}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.1"
+
+      - name: APK bauen
+        working-directory: android
+        run: |
+          gradle --no-daemon --stacktrace assembleRelease -PversionCode=${{ github.run_number }} -PversionName=$VERSION 2>&1 | tee ../build.log
+          exit ${PIPESTATUS[0]}
+
+      - name: Als Testversion veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk "Vision-$VERSION-arm64.apk"
+          gh release create "android-v$VERSION" "Vision-$VERSION-arm64.apk" --prerelease \
+            --title "Vision für Android $VERSION (Testversion)" --notes-file android/RELEASE_NOTES.md --target "$GITHUB_SHA"
+
+      - name: Fehlerbericht
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "run ${{ github.run_number }} sha $GITHUB_SHA"; tail -c 20000 test.log 2>/dev/null; echo; echo "----- build -----";
+            grep -E "^e: |error:|FAILURE|What went wrong|wrong:|Exception|> " build.log 2>/dev/null | head -150; echo "----- tail -----"; tail -c 30000 build.log 2>/dev/null; } > report.txt
+          gh release delete android-ci-log -y --cleanup-tag 2>/dev/null || true
+          gh release create android-ci-log --draft --title "Android CI log ${{ github.run_number }}" --notes-file report.txt --target "$GITHUB_SHA"

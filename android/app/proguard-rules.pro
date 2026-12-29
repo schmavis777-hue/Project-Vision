@@ -1,0 +1,2 @@
+-keep class com.google.ai.edge.litertlm.** { *; }
+-keepclassmembers class ch.vision.app.Bridge { @android.webkit.JavascriptInterface <methods>; }

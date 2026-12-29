@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pilot_description">Vision Pilot reads the screen and taps in other apps for you – only when you ask. It asks before it sends, buys, deletes or installs anything, never types passwords and stays out of banking and payment apps. STOP ends it at once.</string>
+    <string name="reminders">Reminders</string>
+</resources>

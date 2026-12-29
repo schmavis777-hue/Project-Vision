@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vision</string>
+    <string name="pilot_name">Vision Pilot</string>
+    <string name="pilot_description">Vision Pilot liest den Bildschirm und tippt in anderen Apps für dich – nur wenn du es sagst. Er fragt, bevor er etwas sendet, kauft, löscht oder installiert, tippt nie Passwörter und bleibt aus Bank- und Bezahl-Apps draussen. STOPP beendet ihn sofort.</string>
+    <string name="reminders">Erinnerungen</string>
+</resources>

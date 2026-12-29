@@ -35,6 +35,7 @@ button{font:700 12px "Orbitron",sans-serif;letter-spacing:.2em;padding:12px 20px
 .status{display:flex;align-items:center;gap:14px;margin-bottom:22px}
 .dot{width:10px;height:10px;border-radius:50%;background:#56618a}.dot.live{background:var(--green);box-shadow:0 0 10px var(--green)}
 a{color:var(--c)}
+#app{margin-top:26px;display:none}#app .grid{display:flex;gap:18px;align-items:center;flex-wrap:wrap}#app #appQr{width:220px;flex:0 0 auto;background:#fff;border-radius:10px;padding:6px}#app #appQr svg{width:100%;height:auto;display:block}#app p{flex:1;min-width:220px}
 #pc{margin-top:26px;display:none}#pc code{display:block;font:13px "Share Tech Mono",monospace;color:#9cf0ff;word-break:break-all;
   background:#01070c;border:1px solid #4fd8ff33;padding:12px;margin:10px 0;user-select:all}
 #pc .on{padding:8px 14px;font-size:11px}
@@ -70,6 +71,9 @@ a{color:var(--c)}
       </ol>
     </div>
   </div>
+  <div class="holo" id="app"><h2>🤖 ANDROID-APP KOPPELN</h2>
+    <div class="grid"><div id="appQr"></div>
+    <p>In der Vision-App: <b>Einstellungen → Dein PC / Server → QR-Code scannen</b>. Die App denkt dann mit diesem Vision (gleiche KI, Werkzeuge, Aufträge) und übernimmt die freien KI-Schlüssel, damit sie auch ohne PC weiterdenkt. Unterwegs: Tailscale auf beiden Geräten.<br><a href="https://github.com/schmavis777-hue/Project-Vision/releases">App herunterladen</a></p></div></div>
   <div class="holo" id="pc"><h2>💻 PC MIT DIESEM SERVER KOPPELN</h2>
     <div id="pcState"></div>
     <p>Am PC einmal in der Eingabeaufforderung ausführen (im Vision-Ordner: <b>.venv\Scripts\vision</b>) – oder im Einrichtungsassistenten bei „PC-Code“ einfügen:</p>
@@ -103,6 +107,9 @@ a{color:var(--c)}
       </ol>
     </div>
   </div>
+  <div class="holo" id="app"><h2>🤖 LINK THE ANDROID APP</h2>
+    <div class="grid"><div id="appQr"></div>
+    <p>In the Vision app: <b>Settings → Your PC / server → Scan the QR code</b>. The app then thinks with this Vision (same AI, tools, jobs) and copies the free AI keys so it keeps thinking without the PC. On the go: Tailscale on both devices.<br><a href="https://github.com/schmavis777-hue/Project-Vision/releases">Download the app</a></p></div></div>
   <div class="holo" id="pc"><h2>💻 PAIR A PC WITH THIS SERVER</h2>
     <div id="pcState"></div>
     <p>Run this once on the PC in the command prompt (in the Vision folder: <b>.venv\Scripts\vision</b>) – or paste it into the setup assistant at “PC code”:</p>
@@ -123,6 +130,8 @@ async function load(){
   const b = document.getElementById("toggle"); b.textContent = on ? (EN ? "TURN OFF" : "AUSSCHALTEN") : (EN ? "TURN ON" : "EINSCHALTEN"); b.className = on ? "off" : "on";
   document.getElementById("qr").innerHTML = on ? (s.qr || "pip install segno") : (EN ? "Phone access is off.<br>Turn it on above." : "Handy-Zugang ist aus.<br>Schalte ihn oben ein.");
   document.getElementById("url").textContent = on ? s.url : "";
+  document.getElementById("app").style.display = on && s.app_qr ? "block" : "none";
+  if (on && s.app_qr) document.getElementById("appQr").innerHTML = s.app_qr;
   if (s.pc_code){
     document.getElementById("pc").style.display = "block";
     document.getElementById("pcCode").textContent = "vision connect " + s.pc_code;

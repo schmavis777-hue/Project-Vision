@@ -10,6 +10,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import re
 import secrets
 from pathlib import Path
@@ -183,9 +184,31 @@ async def phone_status() -> dict[str, Any]:
             pc_code = remote.make_code()
         except RuntimeError:
             pass
+    app_code = ""
+    if on:
+        try:
+            app_code = remote.make_code()   # Android-App: Adresse + Zugang + Zertifikat-Fingerabdruck
+        except RuntimeError:
+            pass
     return {"enabled": on, "url": url, "qr": phone.qr_svg(url) if on else None,
+            "app_qr": phone.qr_svg(app_code) if app_code else None,
             "https": bool(phone.ensure_cert()) if on else None, "ip": phone.lan_ip(), "port": phone.PHONE_PORT,
             "pc_code": pc_code, "pc": remote.hub.info if remote.hub.connected() else None}
+
+
+# Android-App: freie KI-Schlüssel übernehmen, damit sie auch ohne PC weiterdenkt.
+# Nur mit Zugangstoken (wie jede Anfrage von aussen). Mail-, Telegram- und Telefon-Geheimnisse nie.
+_APP_KEYS = {"groq": "GROQ_API_KEY", "gemini": "GEMINI_API_KEY", "nvidia": "NVIDIA_API_KEY",
+             "openrouter": "OPENROUTER_API_KEY", "mistral": "MISTRAL_API_KEY", "zai": "ZAI_API_KEY",
+             "sambanova": "SAMBANOVA_API_KEY", "anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
+
+
+@app.get("/api/phone/keys")
+async def phone_keys() -> dict[str, Any]:
+    if os.environ.get("VISION_PHONE_SHARE_KEYS", "1") == "0":
+        return {"keys": {}}
+    keys = {k: os.environ.get(env, "").strip() for k, env in _APP_KEYS.items()}
+    return {"keys": {k: v for k, v in keys.items() if v}}
 
 
 @app.post("/api/phone")
